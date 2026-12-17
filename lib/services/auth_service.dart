@@ -5,6 +5,10 @@ class AuthService {
   // Supabase connection
   final SupabaseClient _supabase = Supabase.instance.client;
 
+  // Android OAuth callback URL
+  static const String redirectUrl =
+      'com.example.flutterapp://login-callback';
+
   // Get current logged-in user
   User? get currentUser => _supabase.auth.currentUser;
 
@@ -50,7 +54,7 @@ class AuthService {
   Future<bool> signInWithGoogle() async {
     final response = await _supabase.auth.signInWithOAuth(
       OAuthProvider.google,
-      redirectTo: Uri.base.origin,
+      redirectTo: redirectUrl,
     );
 
     return response;
