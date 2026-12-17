@@ -1,10 +1,90 @@
 
 import 'package:material_ui/material_ui.dart';
 import 'dart:ui';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../services/auth_service.dart';
+import 'login_page.dart';
 
 // HOME PAGE
-class HomePage extends StatelessWidget {
+class HomePage extends StatefulWidget {
   const HomePage({super.key});
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  String userName = 'User';
+
+  @override
+  void initState() {
+    super.initState();
+    loadUserName();
+  }
+
+  // FETCH LOGGED-IN USER NAME
+  void loadUserName() {
+    final user = Supabase.instance.client.auth.currentUser;
+
+    setState(() {
+      userName = user?.userMetadata?['full_name']?.toString() ?? 'User';
+    });
+  }
+
+  // LOGOUT FUNCTION
+  Future<void> logoutUser() async {
+    final shouldLogout = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Logout'),
+          content: const Text('Are you sure you want to logout?'),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, false);
+              },
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, true);
+              },
+              child: const Text(
+                'Logout',
+                style: TextStyle(color: Colors.red),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (shouldLogout != true) return;
+
+    try {
+      await AuthService().signOut();
+
+      if (!mounted) return;
+
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(
+          builder: (context) => const LoginPage(),
+        ),
+        (route) => false,
+      );
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Logout failed: $error'),
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -28,16 +108,16 @@ class HomePage extends StatelessWidget {
                           backgroundImage: AssetImage('assets/person.jpg'),
                         ),
                         const SizedBox(width: 12),
-                        const Column(
+                        Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
+                            const Text(
                               'Hello!',
                               style: TextStyle(fontSize: 16),
                             ),
                             Text(
-                              'Rikhav',
-                              style: TextStyle(
+                              userName,
+                              style: const TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -47,18 +127,39 @@ class HomePage extends StatelessWidget {
                       ],
                     ),
 
-                    // NOTIFICATION
-                    Container(
-                      width: 48,
-                      height: 48,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFE0E0E0),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.notifications,
-                        color: Colors.black,
-                      ),
+                    // NOTIFICATION AND LOGOUT
+                    Row(
+                      children: [
+                        Container(
+                          width: 48,
+                          height: 48,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFE0E0E0),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.notifications,
+                            color: Colors.black,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Container(
+                          width: 48,
+                          height: 48,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFE0E0E0),
+                            shape: BoxShape.circle,
+                          ),
+                          child: IconButton(
+                            onPressed: logoutUser,
+                            icon: const Icon(
+                              Icons.logout,
+                              color: Colors.black,
+                            ),
+                            tooltip: 'Logout',
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
