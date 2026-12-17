@@ -1,5 +1,4 @@
-import 'package:flutter/material.dart';
-
+import 'package:material_ui/material_ui.dart';
 import 'dart:ui';
 
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -263,10 +262,10 @@ class HomePage extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 15),
 
             decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.75),
+              color: Colors.white.withValues(alpha: 0.75),
 
               border: Border(
-                top: BorderSide(color: Colors.grey.withOpacity(0.2)),
+                top: BorderSide(color: Colors.grey.withValues(alpha: 0.2)),
               ),
             ),
 
