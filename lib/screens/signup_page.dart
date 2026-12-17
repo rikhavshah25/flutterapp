@@ -1,3 +1,4 @@
+
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -55,8 +56,12 @@ class _SignupPageState extends State<SignupPage> {
     });
 
     try {
-      // Create account using Supabase
-      await authService.signUp(email: email, password: password);
+      // Create account and save user's full name in Supabase
+      await authService.signUp(
+        name: name,
+        email: email,
+        password: password,
+      );
 
       if (!mounted) return;
 
@@ -65,17 +70,22 @@ class _SignupPageState extends State<SignupPage> {
       // Navigate directly to HomePage
       Navigator.pushAndRemoveUntil(
         context,
-        MaterialPageRoute(builder: (context) => const HomePage()),
+        MaterialPageRoute(
+          builder: (context) => const HomePage(),
+        ),
         (route) => false,
       );
+
     } on AuthException catch (error) {
       if (!mounted) return;
 
       showMessage(error.message);
+
     } catch (error) {
       if (!mounted) return;
 
       showMessage('Something went wrong: $error');
+
     } finally {
       if (mounted) {
         setState(() {
@@ -88,7 +98,10 @@ class _SignupPageState extends State<SignupPage> {
   // SHOW MESSAGE
   void showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: Colors.black),
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Colors.black,
+      ),
     );
   }
 
@@ -121,7 +134,9 @@ class _SignupPageState extends State<SignupPage> {
         suffixIcon: isPassword
             ? IconButton(
                 icon: Icon(
-                  showPassword ? Icons.visibility : Icons.visibility_off,
+                  showPassword
+                      ? Icons.visibility
+                      : Icons.visibility_off,
                 ),
                 onPressed: () {
                   setState(() {
@@ -174,14 +189,20 @@ class _SignupPageState extends State<SignupPage> {
               // PAGE HEADING
               const Text(
                 'Create Account',
-                style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold),
+                style: TextStyle(
+                  fontSize: 30,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
 
               const SizedBox(height: 8),
 
               const Text(
                 'Join us and discover your style.',
-                style: TextStyle(fontSize: 15, color: Colors.grey),
+                style: TextStyle(
+                  fontSize: 15,
+                  color: Colors.grey,
+                ),
               ),
 
               const SizedBox(height: 30),
@@ -254,7 +275,9 @@ class _SignupPageState extends State<SignupPage> {
                   ),
 
                   child: isLoading
-                      ? const CircularProgressIndicator(color: Colors.white)
+                      ? const CircularProgressIndicator(
+                          color: Colors.white,
+                        )
                       : const Text(
                           'CREATE ACCOUNT',
                           style: TextStyle(
