@@ -1,3 +1,4 @@
+
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -21,7 +22,25 @@ class _LoginPageState extends State<LoginPage> {
   bool isLoading = false;
   bool showPassword = false;
 
-  // LOGIN USER
+  @override
+  void initState() {
+    super.initState();
+
+    // Check if the user already has an active session.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+
+      if (authService.isLoggedIn) {
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (context) => const HomePage()),
+          (route) => false,
+        );
+      }
+    });
+  }
+
+  // LOGIN USER WITH EMAIL
   Future<void> loginUser() async {
     final email = emailController.text.trim();
     final password = passwordController.text;
@@ -36,13 +55,15 @@ class _LoginPageState extends State<LoginPage> {
     });
 
     try {
-      await authService.signIn(email: email, password: password);
+      await authService.signIn(
+        email: email,
+        password: password,
+      );
 
       if (!mounted) return;
 
       showMessage('Login successful!');
 
-      // Navigate to HomePage
       Navigator.pushAndRemoveUntil(
         context,
         MaterialPageRoute(builder: (context) => const HomePage()),
@@ -54,6 +75,32 @@ class _LoginPageState extends State<LoginPage> {
     } catch (error) {
       if (!mounted) return;
       showMessage('Something went wrong: $error');
+    } finally {
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+        });
+      }
+    }
+  }
+
+  // SIGN IN WITH GOOGLE
+  Future<void> googleLogin() async {
+    setState(() {
+      isLoading = true;
+    });
+
+    try {
+      await authService.signInWithGoogle();
+
+      // Google OAuth redirects the browser.
+      // After returning, initState checks the saved session.
+    } on AuthException catch (error) {
+      if (!mounted) return;
+      showMessage(error.message);
+    } catch (error) {
+      if (!mounted) return;
+      showMessage('Google sign-in failed: $error');
     } finally {
       if (mounted) {
         setState(() {
@@ -90,7 +137,10 @@ class _LoginPageState extends State<LoginPage> {
   // SHOW MESSAGE
   void showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: Colors.black),
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Colors.black,
+      ),
     );
   }
 
@@ -122,7 +172,9 @@ class _LoginPageState extends State<LoginPage> {
         suffixIcon: isPassword
             ? IconButton(
                 icon: Icon(
-                  showPassword ? Icons.visibility : Icons.visibility_off,
+                  showPassword
+                      ? Icons.visibility
+                      : Icons.visibility_off,
                 ),
                 onPressed: () {
                   setState(() {
@@ -175,14 +227,20 @@ class _LoginPageState extends State<LoginPage> {
               // PAGE HEADING
               const Text(
                 'Welcome Back!',
-                style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold),
+                style: TextStyle(
+                  fontSize: 30,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
 
               const SizedBox(height: 8),
 
               const Text(
                 'Login to continue exploring your style.',
-                style: TextStyle(fontSize: 15, color: Colors.grey),
+                style: TextStyle(
+                  fontSize: 15,
+                  color: Colors.grey,
+                ),
               ),
 
               const SizedBox(height: 35),
@@ -216,7 +274,7 @@ class _LoginPageState extends State<LoginPage> {
               Align(
                 alignment: Alignment.centerRight,
                 child: TextButton(
-                  onPressed: forgotPassword,
+                  onPressed: isLoading ? null : forgotPassword,
                   child: const Text(
                     'Forgot Password?',
                     style: TextStyle(
@@ -247,7 +305,9 @@ class _LoginPageState extends State<LoginPage> {
                   ),
 
                   child: isLoading
-                      ? const CircularProgressIndicator(color: Colors.white)
+                      ? const CircularProgressIndicator(
+                          color: Colors.white,
+                        )
                       : const Text(
                           'LOGIN',
                           style: TextStyle(
@@ -255,6 +315,74 @@ class _LoginPageState extends State<LoginPage> {
                             fontSize: 16,
                           ),
                         ),
+                ),
+              ),
+
+              const SizedBox(height: 25),
+
+              // OR DIVIDER
+              const Row(
+                children: [
+                  Expanded(child: Divider(color: Color(0xFFE0E0E0))),
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 15),
+                    child: Text(
+                      'OR',
+                      style: TextStyle(
+                        color: Colors.grey,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                  Expanded(child: Divider(color: Color(0xFFE0E0E0))),
+                ],
+              ),
+
+              const SizedBox(height: 25),
+
+              // GOOGLE SIGN-IN BUTTON
+              SizedBox(
+                width: double.infinity,
+                height: 55,
+
+                child: OutlinedButton(
+                  onPressed: isLoading ? null : googleLogin,
+
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: Colors.black,
+                    side: const BorderSide(
+                      color: Color(0xFFE0E0E0),
+                    ),
+
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(15),
+                    ),
+                  ),
+
+                  child: const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        'G',
+                        style: TextStyle(
+                          color: Color(0xFF4285F4),
+                          fontSize: 23,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+
+                      SizedBox(width: 12),
+
+                      Text(
+                        'Sign in with Google',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
 
@@ -269,6 +397,8 @@ class _LoginPageState extends State<LoginPage> {
 
                     GestureDetector(
                       onTap: () {
+                        if (isLoading) return;
+
                         Navigator.push(
                           context,
                           MaterialPageRoute(

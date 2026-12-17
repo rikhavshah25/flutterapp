@@ -2,13 +2,21 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class AuthService {
-  // Supabase instance
+  // Supabase connection
   final SupabaseClient _supabase = Supabase.instance.client;
 
   // Get current logged-in user
   User? get currentUser => _supabase.auth.currentUser;
 
-  // SIGN UP
+  // Check whether user is logged in
+  bool get isLoggedIn =>
+      _supabase.auth.currentSession != null;
+
+  // Listen to authentication changes
+  Stream<AuthState> get authStateChanges =>
+      _supabase.auth.onAuthStateChange;
+
+  // 1. SIGN UP
   Future<AuthResponse> signUp({
     required String name,
     required String email,
@@ -25,7 +33,7 @@ class AuthService {
     return response;
   }
 
-  // LOGIN
+  // 2. LOGIN WITH EMAIL AND PASSWORD
   Future<AuthResponse> signIn({
     required String email,
     required String password,
@@ -38,19 +46,28 @@ class AuthService {
     return response;
   }
 
-  // LOGOUT
+  // 3. LOGIN WITH GOOGLE
+  Future<bool> signInWithGoogle() async {
+    final response = await _supabase.auth.signInWithOAuth(
+      OAuthProvider.google,
+      redirectTo: Uri.base.origin,
+    );
+
+    return response;
+  }
+
+  // 4. LOGOUT
   Future<void> signOut() async {
     await _supabase.auth.signOut();
   }
 
-  // RESET PASSWORD
+  // 5. FORGOT PASSWORD
   Future<void> resetPassword({
     required String email,
   }) async {
-    await _supabase.auth.resetPasswordForEmail(email);
+    await _supabase.auth.resetPasswordForEmail(
+      email,
+      redirectTo: Uri.base.origin,
+    );
   }
-
-  // CHECK AUTHENTICATION STATE
-  Stream<AuthState> get authStateChanges =>
-      _supabase.auth.onAuthStateChange;
 }
