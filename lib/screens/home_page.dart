@@ -26,9 +26,16 @@ class _HomePageState extends State<HomePage> {
   // FETCH LOGGED-IN USER NAME
   void loadUserName() {
     final user = Supabase.instance.client.auth.currentUser;
+    final metadata = user?.userMetadata;
+
+    final name =
+        metadata?['full_name']?.toString() ??
+        metadata?['name']?.toString() ??
+        user?.email?.split('@').first ??
+        'User';
 
     setState(() {
-      userName = user?.userMetadata?['full_name']?.toString() ?? 'User';
+      userName = name;
     });
   }
 

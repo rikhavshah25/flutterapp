@@ -1,4 +1,6 @@
 
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -15,6 +17,7 @@ class LoginPage extends StatefulWidget {
 
 class _LoginPageState extends State<LoginPage> {
   final AuthService authService = AuthService();
+  StreamSubscription<AuthState>? _authSubscription;
 
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
@@ -25,6 +28,19 @@ class _LoginPageState extends State<LoginPage> {
   @override
   void initState() {
     super.initState();
+
+    // Listen for OAuth / auth state changes (e.g. returning from Google login)
+    _authSubscription = authService.authStateChanges.listen((data) {
+      if (!mounted) return;
+
+      if (data.event == AuthChangeEvent.signedIn && data.session != null) {
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (context) => const HomePage()),
+          (route) => false,
+        );
+      }
+    });
 
     // Check if the user already has an active session.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -147,6 +163,7 @@ class _LoginPageState extends State<LoginPage> {
   // DISPOSE CONTROLLERS
   @override
   void dispose() {
+    _authSubscription?.cancel();
     emailController.dispose();
     passwordController.dispose();
     super.dispose();
