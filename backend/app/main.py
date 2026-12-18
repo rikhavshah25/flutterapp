@@ -1,3 +1,4 @@
+
 from fastapi import FastAPI
 from app.database import supabase
 
@@ -9,18 +10,10 @@ def home():
     return {"message": "Tailored Trends Backend is running!"}
 
 
-@app.get("/test-db")
-def test_database():
-    try:
-        response = supabase.table("products").select("*").limit(1).execute()
+@app.get("/products")
+def get_products():
+    response = supabase.table("products").select("*").execute()
 
-        return {
-            "status": "success",
-            "message": "Supabase connected successfully!"
-        }
-
-    except Exception as e:
-        return {
-            "status": "error",
-            "message": str(e)
-        }
+    return {
+        "products": response.data
+    }

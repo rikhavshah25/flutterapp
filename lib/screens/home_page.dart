@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/auth_service.dart';
+import '../services/product_service.dart';
 import 'login_page.dart';
 
 // HOME PAGE
@@ -17,10 +18,13 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   String userName = 'User';
 
+  late Future<List<dynamic>> productsFuture;
+
   @override
   void initState() {
     super.initState();
     loadUserName();
+    productsFuture = ProductService().getProducts();
   }
 
   // FETCH LOGGED-IN USER NAME
@@ -36,6 +40,13 @@ class _HomePageState extends State<HomePage> {
 
     setState(() {
       userName = name;
+    });
+  }
+
+  // RELOAD PRODUCTS
+  void reloadProducts() {
+    setState(() {
+      productsFuture = ProductService().getProducts();
     });
   }
 
@@ -253,40 +264,80 @@ class _HomePageState extends State<HomePage> {
 
                 const SizedBox(height: 15),
 
-                // PRODUCT GRID
-                GridView.count(
-                  crossAxisCount: 2,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  crossAxisSpacing: 15,
-                  mainAxisSpacing: 20,
-                  childAspectRatio: 0.65,
-                  children: const [
-                    ProductCard(
-                      image: 'assets/black_pant.jpg',
-                      name: 'Classic Black Pants',
-                      price: '₹1,499',
-                      oldPrice: '₹1,999',
-                    ),
-                    ProductCard(
-                      image: 'assets/peach_core.jpg',
-                      name: 'Peach Casual Wear',
-                      price: '₹1,299',
-                      oldPrice: '₹1,799',
-                    ),
-                    ProductCard(
-                      image: 'assets/blue_shorts.jpg',
-                      name: 'Blue Denim Shorts',
-                      price: '₹999',
-                      oldPrice: '₹1,499',
-                    ),
-                    ProductCard(
-                      image: 'assets/black_dress.jpg',
-                      name: 'Black Fashion Dress',
-                      price: '₹1,899',
-                      oldPrice: '₹2,499',
-                    ),
-                  ],
+                // DYNAMIC PRODUCT GRID
+                FutureBuilder<List<dynamic>>(
+                  future: productsFuture,
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState ==
+                        ConnectionState.waiting) {
+                      return const Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(30),
+                          child: CircularProgressIndicator(
+                            color: Colors.black,
+                          ),
+                        ),
+                      );
+                    }
+
+                    if (snapshot.hasError) {
+                      return Center(
+                        child: Column(
+                          children: [
+                            const Text('Could not load products.'),
+                            const SizedBox(height: 10),
+                            ElevatedButton(
+                              onPressed: reloadProducts,
+                              child: const Text('Retry'),
+                            ),
+                          ],
+                        ),
+                      );
+                    }
+
+                    final products = snapshot.data ?? [];
+
+                    if (products.isEmpty) {
+                      return const Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(25),
+                          child: Text('No products available.'),
+                        ),
+                      );
+                    }
+
+                    return GridView.builder(
+                      itemCount: products.length,
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        crossAxisSpacing: 15,
+                        mainAxisSpacing: 20,
+                        childAspectRatio: 0.65,
+                      ),
+                      itemBuilder: (context, index) {
+                        final product = products[index];
+
+                        final name =
+                            product['name']?.toString() ?? 'Product';
+
+                        final price =
+                            num.tryParse(product['price'].toString()) ?? 0;
+
+                        final imageUrl =
+                            product['image_url']?.toString() ?? '';
+
+                        return ProductCard(
+                          name: name,
+                          price: '₹${price.toStringAsFixed(0)}',
+                          imageUrl: imageUrl,
+                          fallbackImage: getFallbackImage(name),
+                        );
+                      },
+                    );
+                  },
                 ),
               ],
             ),
@@ -328,21 +379,45 @@ class _HomePageState extends State<HomePage> {
       ),
     );
   }
+
+  // LOCAL IMAGE FALLBACK
+  String? getFallbackImage(String name) {
+    final productName = name.toLowerCase();
+
+    if (productName.contains('cargo') ||
+        productName.contains('black pants')) {
+      return 'assets/black_pant.jpg';
+    }
+
+    if (productName.contains('shorts')) {
+      return 'assets/blue_shorts.jpg';
+    }
+
+    if (productName.contains('dress')) {
+      return 'assets/black_dress.jpg';
+    }
+
+    if (productName.contains('peach')) {
+      return 'assets/peach_core.jpg';
+    }
+
+    return null;
+  }
 }
 
 // PRODUCT CARD WIDGET
 class ProductCard extends StatelessWidget {
-  final String image;
   final String name;
   final String price;
-  final String oldPrice;
+  final String imageUrl;
+  final String? fallbackImage;
 
   const ProductCard({
     super.key,
-    required this.image,
     required this.name,
     required this.price,
-    required this.oldPrice,
+    required this.imageUrl,
+    this.fallbackImage,
   });
 
   @override
@@ -360,19 +435,15 @@ class ProductCard extends StatelessWidget {
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(15),
-              child: Image.asset(
-                image,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) {
-                  return const Center(
-                    child: Icon(
-                      Icons.image_not_supported,
-                      size: 35,
-                      color: Colors.grey,
-                    ),
-                  );
-                },
-              ),
+              child: imageUrl.isNotEmpty
+                  ? Image.network(
+                      imageUrl,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) {
+                        return buildFallbackImage();
+                      },
+                    )
+                  : buildFallbackImage(),
             ),
           ),
         ),
@@ -393,27 +464,38 @@ class ProductCard extends StatelessWidget {
         const SizedBox(height: 5),
 
         // PRODUCT PRICE
-        Row(
-          children: [
-            Text(
-              price,
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(width: 7),
-            Text(
-              oldPrice,
-              style: const TextStyle(
-                fontSize: 12,
-                color: Colors.grey,
-                decoration: TextDecoration.lineThrough,
-              ),
-            ),
-          ],
+        Text(
+          price,
+          style: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.bold,
+          ),
         ),
       ],
+    );
+  }
+
+  Widget buildFallbackImage() {
+    if (fallbackImage != null) {
+      return Image.asset(
+        fallbackImage!,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) {
+          return buildPlaceholder();
+        },
+      );
+    }
+
+    return buildPlaceholder();
+  }
+
+  Widget buildPlaceholder() {
+    return const Center(
+      child: Icon(
+        Icons.image_not_supported,
+        size: 35,
+        color: Colors.grey,
+      ),
     );
   }
 }
