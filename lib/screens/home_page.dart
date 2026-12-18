@@ -1,4 +1,5 @@
 
+// imports
 import 'package:material_ui/material_ui.dart';
 import 'dart:ui';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -7,7 +8,7 @@ import '../services/auth_service.dart';
 import '../services/product_service.dart';
 import 'login_page.dart';
 
-// HOME PAGE
+// home page
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
@@ -18,16 +19,19 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   String userName = 'User';
 
+  // stores products received from the backend
   late Future<List<dynamic>> productsFuture;
 
   @override
   void initState() {
     super.initState();
     loadUserName();
+
+    // fetch products when the page opens
     productsFuture = ProductService().getProducts();
   }
 
-  // FETCH LOGGED-IN USER NAME
+  // get logged-in user's name
   void loadUserName() {
     final user = Supabase.instance.client.auth.currentUser;
     final metadata = user?.userMetadata;
@@ -43,14 +47,14 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
-  // RELOAD PRODUCTS
+  // reload products
   void reloadProducts() {
     setState(() {
       productsFuture = ProductService().getProducts();
     });
   }
 
-  // LOGOUT FUNCTION
+  // logout function
   Future<void> logoutUser() async {
     final shouldLogout = await showDialog<bool>(
       context: context,
@@ -86,6 +90,7 @@ class _HomePageState extends State<HomePage> {
 
       if (!mounted) return;
 
+      // go back to login page after logout
       Navigator.pushAndRemoveUntil(
         context,
         MaterialPageRoute(
@@ -114,7 +119,8 @@ class _HomePageState extends State<HomePage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // PROFILE HEADER
+
+                // profile section
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -145,7 +151,7 @@ class _HomePageState extends State<HomePage> {
                       ],
                     ),
 
-                    // NOTIFICATION AND LOGOUT
+                    // notification and logout icons
                     Row(
                       children: [
                         Container(
@@ -184,7 +190,7 @@ class _HomePageState extends State<HomePage> {
 
                 const SizedBox(height: 30),
 
-                // APP TITLE
+                // app title
                 const Text(
                   'Tailored Trends',
                   style: TextStyle(
@@ -206,7 +212,7 @@ class _HomePageState extends State<HomePage> {
 
                 const SizedBox(height: 25),
 
-                // SEARCH BAR
+                // search bar
                 Row(
                   children: [
                     Expanded(
@@ -244,7 +250,7 @@ class _HomePageState extends State<HomePage> {
 
                 const SizedBox(height: 25),
 
-                // RECOMMENDED PRODUCTS
+                // recommended products
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -264,10 +270,12 @@ class _HomePageState extends State<HomePage> {
 
                 const SizedBox(height: 15),
 
-                // DYNAMIC PRODUCT GRID
+                // display products from the backend
                 FutureBuilder<List<dynamic>>(
                   future: productsFuture,
                   builder: (context, snapshot) {
+
+                    // show loader while products are loading
                     if (snapshot.connectionState ==
                         ConnectionState.waiting) {
                       return const Center(
@@ -280,6 +288,7 @@ class _HomePageState extends State<HomePage> {
                       );
                     }
 
+                    // show error if products cannot be loaded
                     if (snapshot.hasError) {
                       return Center(
                         child: Column(
@@ -295,8 +304,10 @@ class _HomePageState extends State<HomePage> {
                       );
                     }
 
+                    // get the product list
                     final products = snapshot.data ?? [];
 
+                    // check if the list is empty
                     if (products.isEmpty) {
                       return const Center(
                         child: Padding(
@@ -306,6 +317,7 @@ class _HomePageState extends State<HomePage> {
                       );
                     }
 
+                    // show products in a grid
                     return GridView.builder(
                       itemCount: products.length,
                       shrinkWrap: true,
@@ -318,6 +330,8 @@ class _HomePageState extends State<HomePage> {
                         childAspectRatio: 0.65,
                       ),
                       itemBuilder: (context, index) {
+
+                        // get product details from the database
                         final product = products[index];
 
                         final name =
@@ -329,6 +343,7 @@ class _HomePageState extends State<HomePage> {
                         final imageUrl =
                             product['image_url']?.toString() ?? '';
 
+                        // pass product details to the card
                         return ProductCard(
                           name: name,
                           price: '₹${price.toStringAsFixed(0)}',
@@ -345,7 +360,7 @@ class _HomePageState extends State<HomePage> {
         ),
       ),
 
-      // GLASSMORPHISM BOTTOM NAVIGATION
+      // glassmorphism bottom navigation
       bottomNavigationBar: ClipRRect(
         borderRadius: const BorderRadius.vertical(
           top: Radius.circular(25),
@@ -380,7 +395,7 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // LOCAL IMAGE FALLBACK
+  // select a local image based on product name
   String? getFallbackImage(String name) {
     final productName = name.toLowerCase();
 
@@ -405,7 +420,8 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
-// PRODUCT CARD WIDGET
+
+// product card
 class ProductCard extends StatelessWidget {
   final String name;
   final String price;
@@ -425,7 +441,8 @@ class ProductCard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // PRODUCT IMAGE
+
+        // product image
         Expanded(
           child: Container(
             width: double.infinity,
@@ -435,6 +452,8 @@ class ProductCard extends StatelessWidget {
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(15),
+
+              // load image from URL if available
               child: imageUrl.isNotEmpty
                   ? Image.network(
                       imageUrl,
@@ -450,7 +469,7 @@ class ProductCard extends StatelessWidget {
 
         const SizedBox(height: 8),
 
-        // PRODUCT NAME
+        // product name
         Text(
           name,
           maxLines: 1,
@@ -463,7 +482,7 @@ class ProductCard extends StatelessWidget {
 
         const SizedBox(height: 5),
 
-        // PRODUCT PRICE
+        // product price
         Text(
           price,
           style: const TextStyle(
@@ -475,6 +494,7 @@ class ProductCard extends StatelessWidget {
     );
   }
 
+  // show local image if URL is not available
   Widget buildFallbackImage() {
     if (fallbackImage != null) {
       return Image.asset(
@@ -489,6 +509,7 @@ class ProductCard extends StatelessWidget {
     return buildPlaceholder();
   }
 
+  // show an icon if the image is unavailable
   Widget buildPlaceholder() {
     return const Center(
       child: Icon(
@@ -500,4 +521,6 @@ class ProductCard extends StatelessWidget {
   }
 }
 
-//yffgfgfgfgfgfgfgfgfgfgfgfgfffgfgfg
+
+
+
