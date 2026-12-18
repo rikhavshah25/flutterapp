@@ -1,3 +1,13 @@
+
+# Flutter and Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+build/
+.packages
+.pub-cache/
+
+# Android and Gradle
 gradle-wrapper.jar
 /.gradle
 /captures/
@@ -7,8 +17,24 @@ gradle-wrapper.jar
 GeneratedPluginRegistrant.java
 .cxx/
 
-# Remember to never publicly share your keystore.
-# See https://flutter.dev/to/reference-keystore
+# Environment files
+.env
+**/.env
+
+# Python virtual environment
+backend/venv/
+venv/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# IDE files
+.idea/
+.vscode/
+
+# Android signing files
+# Never publicly share your keystore
 key.properties
 **/*.keystore
 **/*.jks
