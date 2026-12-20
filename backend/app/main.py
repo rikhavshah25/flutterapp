@@ -2,7 +2,7 @@
 from fastapi import FastAPI
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.database import supabase, get_authenticated_supabase
 
@@ -14,7 +14,7 @@ security = HTTPBearer()
 # Cart item details
 class CartItem(BaseModel):
     product_id: int
-    quantity: int = 1
+    quantity: int = Field(default=1, gt=0)
 
 
 # Check the logged-in user
@@ -135,5 +135,39 @@ def get_cart(
     }
 
 
+# Remove product from cart
+@app.delete("/cart/{product_id}")
+def remove_from_cart(
+    product_id: int,
+    user_id: str = Depends(get_current_user),
+    credentials: HTTPAuthorizationCredentials = Depends(security)
+):
+    user_supabase = get_authenticated_supabase(
+        credentials.credentials
+    )
+
+    existing_item = (
+        user_supabase.table("cart")
+        .select("*")
+        .eq("user_id", user_id)
+        .eq("product_id", product_id)
+        .execute()
+    )
+
+    if not existing_item.data:
+        raise HTTPException(
+            status_code=404,
+            detail="Product not found in cart"
+        )
+
+    user_supabase.table("cart") \
+        .delete() \
+        .eq("user_id", user_id) \
+        .eq("product_id", product_id) \
+        .execute()
+
+    return {
+        "message": "Product removed from cart successfully"
+    }
 
 
