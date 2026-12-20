@@ -1,9 +1,10 @@
 
 from fastapi import FastAPI
-from app.database import supabase, get_authenticated_supabase
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel
+
+from app.database import supabase, get_authenticated_supabase
 
 app = FastAPI(title="Tailored Trends Backend")
 
@@ -46,7 +47,9 @@ def get_current_user(
 # Home route
 @app.get("/")
 def home():
-    return {"message": "Tailored Trends Backend is running!"}
+    return {
+        "message": "Tailored Trends Backend is running!"
+    }
 
 
 # Get all products
@@ -110,12 +113,26 @@ def add_to_cart(
     }
 
 
+# Get logged-in user's cart
+@app.get("/cart")
+def get_cart(
+    user_id: str = Depends(get_current_user),
+    credentials: HTTPAuthorizationCredentials = Depends(security)
+):
+    user_supabase = get_authenticated_supabase(
+        credentials.credentials
+    )
 
+    response = (
+        user_supabase.table("cart")
+        .select("*, products(*)")
+        .eq("user_id", user_id)
+        .execute()
+    )
 
-
-
-
-
+    return {
+        "cart": response.data
+    }
 
 
 
