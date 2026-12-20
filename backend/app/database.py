@@ -1,5 +1,4 @@
 
-from pydantic._internal._dataclasses import StandardDataclass
 import os
 from dotenv import load_dotenv
 from supabase import create_client
@@ -18,8 +17,13 @@ supabase = create_client(
 
 # Create a connection for the logged-in user
 def get_authenticated_supabase(token):
-    return supabase.with_token(token)
+    user_supabase = create_client(
+        SUPABASE_URL,
+        SUPABASE_KEY
+    )
 
+    user_supabase.postgrest.auth(token)
 
+    return user_supabase
 
-
+666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666
