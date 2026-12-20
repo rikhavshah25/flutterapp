@@ -1,6 +1,6 @@
 
 from fastapi import FastAPI
-from app.database import supabase
+from app.database import supabase, get_authenticated_supabase
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel
@@ -57,3 +57,66 @@ def get_products():
     return {
         "products": response.data
     }
+
+
+# Add product to cart
+@app.post("/cart")
+def add_to_cart(
+    item: CartItem,
+    user_id: str = Depends(get_current_user),
+    credentials: HTTPAuthorizationCredentials = Depends(security)
+):
+    user_supabase = get_authenticated_supabase(
+        credentials.credentials
+    )
+
+    existing_item = (
+        user_supabase.table("cart")
+        .select("*")
+        .eq("user_id", user_id)
+        .eq("product_id", item.product_id)
+        .execute()
+    )
+
+    if existing_item.data:
+        new_quantity = existing_item.data[0]["quantity"] + item.quantity
+
+        response = (
+            user_supabase.table("cart")
+            .update({"quantity": new_quantity})
+            .eq("user_id", user_id)
+            .eq("product_id", item.product_id)
+            .execute()
+        )
+
+        return {
+            "message": "Cart quantity updated",
+            "cart": response.data
+        }
+
+    response = (
+        user_supabase.table("cart")
+        .insert({
+            "user_id": user_id,
+            "product_id": item.product_id,
+            "quantity": item.quantity
+        })
+        .execute()
+    )
+
+    return {
+        "message": "Product added to cart",
+        "cart": response.data
+    }
+
+
+
+
+
+
+
+
+
+
+
+
