@@ -160,14 +160,106 @@ def remove_from_cart(
             detail="Product not found in cart"
         )
 
-    user_supabase.table("cart") \
-        .delete() \
-        .eq("user_id", user_id) \
-        .eq("product_id", product_id) \
+    (
+        user_supabase.table("cart")
+        .delete()
+        .eq("user_id", user_id)
+        .eq("product_id", product_id)
         .execute()
+    )
 
     return {
         "message": "Product removed from cart successfully"
+    }
+
+
+# Checkout and place an order
+@app.post("/checkout")
+def checkout(
+    user_id: str = Depends(get_current_user),
+    credentials: HTTPAuthorizationCredentials = Depends(security)
+):
+    user_supabase = get_authenticated_supabase(
+        credentials.credentials
+    )
+
+    # Get the user's cart with product details
+    cart_response = (
+        user_supabase.table("cart")
+        .select("*, products(*)")
+        .eq("user_id", user_id)
+        .execute()
+    )
+
+    cart_items = cart_response.data
+
+    if not cart_items:
+        raise HTTPException(
+            status_code=400,
+            detail="Your cart is empty"
+        )
+
+    # Calculate total amount and prepare order items
+    total_amount = 0
+    order_items = []
+
+    for item in cart_items:
+        product = item.get("products")
+
+        if not product:
+            raise HTTPException(
+                status_code=400,
+                detail="Product details not found"
+            )
+
+        price = float(product["price"])
+        quantity = item["quantity"]
+
+        total_amount += price * quantity
+
+        order_items.append({
+            "product_id": item["product_id"],
+            "quantity": quantity,
+            "price": price
+        })
+
+    # Create the main order
+    order_response = (
+        user_supabase.table("orders")
+        .insert({
+            "user_id": user_id,
+            "total_amount": total_amount,
+            "status": "Pending"
+        })
+        .execute()
+    )
+
+    if not order_response.data:
+        raise HTTPException(
+            status_code=500,
+            detail="Could not create order"
+        )
+
+    order_id = order_response.data[0]["id"]
+
+    # Add products to order_items
+    for item in order_items:
+        item["order_id"] = order_id
+
+    user_supabase.table("order_items").insert(
+        order_items
+    ).execute()
+
+    # Clear the cart after checkout
+    user_supabase.table("cart").delete().eq(
+        "user_id", user_id
+    ).execute()
+
+    return {
+        "message": "Order placed successfully",
+        "order_id": order_id,
+        "total_amount": total_amount,
+        "status": "Pending"
     }
 
 
