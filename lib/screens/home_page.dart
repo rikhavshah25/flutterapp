@@ -8,6 +8,7 @@ import '../services/product_service.dart';
 import '../services/cart_service.dart';
 import 'login_page.dart';
 import 'cart_page.dart';
+import 'profile_page.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -18,6 +19,8 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   String userName = 'User';
+  String searchQuery = '';
+
   late Future<List<dynamic>> productsFuture;
 
   @override
@@ -80,6 +83,16 @@ class _HomePageState extends State<HomePage> {
       context,
       MaterialPageRoute(
         builder: (context) => const CartPage(),
+      ),
+    );
+  }
+
+  // Open profile page
+  void openProfile() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const ProfilePage(),
       ),
     );
   }
@@ -155,15 +168,21 @@ class _HomePageState extends State<HomePage> {
                   children: [
                     Row(
                       children: [
-                        const CircleAvatar(
-                          radius: 25,
-                          backgroundColor: Colors.grey,
-                          backgroundImage:
-                              AssetImage('assets/person.jpg'),
+                        GestureDetector(
+                          onTap: openProfile,
+                          child: const CircleAvatar(
+                            radius: 25,
+                            backgroundColor: Colors.grey,
+                            backgroundImage:
+                                AssetImage('assets/person.jpg'),
+                          ),
                         ),
+
                         const SizedBox(width: 12),
+
                         Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                          crossAxisAlignment:
+                              CrossAxisAlignment.start,
                           children: [
                             const Text('Hello!'),
                             Text(
@@ -177,6 +196,7 @@ class _HomePageState extends State<HomePage> {
                         ),
                       ],
                     ),
+
                     Row(
                       children: [
                         Container(
@@ -191,7 +211,9 @@ class _HomePageState extends State<HomePage> {
                             color: Colors.black,
                           ),
                         ),
+
                         const SizedBox(width: 10),
+
                         Container(
                           width: 48,
                           height: 48,
@@ -219,8 +241,6 @@ class _HomePageState extends State<HomePage> {
                   style: TextStyle(
                     fontSize: 28,
                     fontWeight: FontWeight.bold,
-               
-               
                   ),
                 ),
 
@@ -233,46 +253,43 @@ class _HomePageState extends State<HomePage> {
 
                 const SizedBox(height: 25),
 
-                // Search bar
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        decoration: InputDecoration(
-                          hintText: 'Search products...',
-                          prefixIcon: const Icon(Icons.search),
-                          filled: true,
-                          fillColor: const Color(0xFFF5F5F5),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(15),
-                            borderSide: BorderSide.none,
-                          ),
-                          contentPadding:
-                              const EdgeInsets.symmetric(vertical: 15),
-                        ),
-                      ),
+                // Working search bar
+                TextField(
+                  onChanged: (value) {
+                    setState(() {
+                      searchQuery =
+                          value.toLowerCase().trim();
+                    });
+                  },
+                  decoration: InputDecoration(
+                    hintText: 'Search products...',
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: searchQuery.isNotEmpty
+                        ? IconButton(
+                            onPressed: () {
+                              setState(() {
+                                searchQuery = '';
+                              });
+                            },
+                            icon: const Icon(Icons.close),
+                          )
+                        : null,
+                    filled: true,
+                    fillColor: const Color(0xFFF5F5F5),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(15),
+                      borderSide: BorderSide.none,
                     ),
-                    const SizedBox(width: 12),
-                    Container(
-                      width: 52,
-                      height: 52,
-                      decoration: BoxDecoration(
-                        color: Colors.black,
-                        borderRadius: BorderRadius.circular(15),
-                      ),
-                      child: const Icon(
-                        Icons.tune,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ],
+                    contentPadding:
+                        const EdgeInsets.symmetric(vertical: 15),
+                  ),
                 ),
 
                 const SizedBox(height: 25),
 
-                // Recommended products heading
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  mainAxisAlignment:
+                      MainAxisAlignment.spaceBetween,
                   children: [
                     const Text(
                       'Recommend for you',
@@ -310,7 +327,9 @@ class _HomePageState extends State<HomePage> {
                       return Center(
                         child: Column(
                           children: [
-                            const Text('Could not load products.'),
+                            const Text(
+                              'Could not load products.',
+                            ),
                             const SizedBox(height: 10),
                             ElevatedButton(
                               onPressed: reloadProducts,
@@ -323,17 +342,30 @@ class _HomePageState extends State<HomePage> {
 
                     final products = snapshot.data ?? [];
 
-                    if (products.isEmpty) {
+                    // Filter products using search
+                    final filteredProducts =
+                        products.where((product) {
+                      final name = product['name']
+                              ?.toString()
+                              .toLowerCase() ??
+                          '';
+
+                      return name.contains(searchQuery);
+                    }).toList();
+
+                    if (filteredProducts.isEmpty) {
                       return const Center(
                         child: Padding(
                           padding: EdgeInsets.all(25),
-                          child: Text('No products available.'),
+                          child: Text(
+                            'No matching products found',
+                          ),
                         ),
                       );
                     }
 
                     return GridView.builder(
-                      itemCount: products.length,
+                      itemCount: filteredProducts.length,
                       shrinkWrap: true,
                       physics:
                           const NeverScrollableScrollPhysics(),
@@ -342,31 +374,35 @@ class _HomePageState extends State<HomePage> {
                         crossAxisCount: 2,
                         crossAxisSpacing: 15,
                         mainAxisSpacing: 20,
-
-                        // Taller product cards for bigger photos
                         childAspectRatio: 0.55,
                       ),
                       itemBuilder: (context, index) {
-                        final product = products[index];
+                        final product = filteredProducts[index];
 
                         final name =
-                            product['name']?.toString() ?? 'Product';
+                            product['name']?.toString() ??
+                                'Product';
 
-                        final price =
-                            num.tryParse(product['price'].toString()) ??
-                                0;
+                        final price = num.tryParse(
+                              product['price'].toString(),
+                            ) ??
+                            0;
 
                         final imageUrl =
                             product['image_url']?.toString() ?? '';
 
-                        final productId =
-                            int.tryParse(product['id'].toString()) ?? 0;
+                        final productId = int.tryParse(
+                              product['id'].toString(),
+                            ) ??
+                            0;
 
                         return ProductCard(
                           name: name,
-                          price: '₹${price.toStringAsFixed(0)}',
+                          price:
+                              '₹${price.toStringAsFixed(0)}',
                           imageUrl: imageUrl,
-                          fallbackImage: getFallbackImage(name),
+                          fallbackImage:
+                              getFallbackImage(name),
                           onAddToCart: () {
                             if (productId > 0) {
                               addProductToCart(productId);
@@ -404,9 +440,13 @@ class _HomePageState extends State<HomePage> {
               ),
             ),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              mainAxisAlignment:
+                  MainAxisAlignment.spaceAround,
               children: [
-                const Icon(Icons.home_outlined, size: 27),
+                const Icon(
+                  Icons.home_outlined,
+                  size: 27,
+                ),
 
                 // Clickable cart icon
                 IconButton(
@@ -417,8 +457,15 @@ class _HomePageState extends State<HomePage> {
                   ),
                 ),
 
-                const Icon(Icons.male_outlined, size: 27),
-                const Icon(Icons.female_outlined, size: 27),
+                const Icon(
+                  Icons.male_outlined,
+                  size: 27,
+                ),
+
+                const Icon(
+                  Icons.female_outlined,
+                  size: 27,
+                ),
               ],
             ),
           ),
@@ -475,7 +522,7 @@ class ProductCard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Bigger product image
+        // Product image
         Expanded(
           child: Container(
             width: double.infinity,
@@ -586,3 +633,7 @@ class ProductCard extends StatelessWidget {
     );
   }
 }
+
+
+
+
