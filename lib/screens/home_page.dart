@@ -8,7 +8,6 @@ import '../services/product_service.dart';
 import '../services/cart_service.dart';
 import 'login_page.dart';
 
-// home page
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
@@ -18,20 +17,16 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   String userName = 'User';
-
-  // stores products received from the backend
   late Future<List<dynamic>> productsFuture;
 
   @override
   void initState() {
     super.initState();
     loadUserName();
-
-    // fetch products when the page opens
     productsFuture = ProductService().getProducts();
   }
 
-  // get logged-in user's name
+  // Get the logged-in user's name
   void loadUserName() {
     final user = Supabase.instance.client.auth.currentUser;
     final metadata = user?.userMetadata;
@@ -47,7 +42,7 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
-  // reload products
+  // Reload products
   void reloadProducts() {
     setState(() {
       productsFuture = ProductService().getProducts();
@@ -78,7 +73,7 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  // logout function
+  // Logout function
   Future<void> logoutUser() async {
     final shouldLogout = await showDialog<bool>(
       context: context,
@@ -114,7 +109,6 @@ class _HomePageState extends State<HomePage> {
 
       if (!mounted) return;
 
-      // go back to login page after logout
       Navigator.pushAndRemoveUntil(
         context,
         MaterialPageRoute(
@@ -143,8 +137,7 @@ class _HomePageState extends State<HomePage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-
-                // profile section
+                // Profile section
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -153,7 +146,8 @@ class _HomePageState extends State<HomePage> {
                         const CircleAvatar(
                           radius: 25,
                           backgroundColor: Colors.grey,
-                          backgroundImage: AssetImage('assets/person.jpg'),
+                          backgroundImage:
+                              AssetImage('assets/person.jpg'),
                         ),
                         const SizedBox(width: 12),
                         Column(
@@ -174,8 +168,6 @@ class _HomePageState extends State<HomePage> {
                         ),
                       ],
                     ),
-
-                    // notification and logout icons
                     Row(
                       children: [
                         Container(
@@ -204,7 +196,6 @@ class _HomePageState extends State<HomePage> {
                               Icons.logout,
                               color: Colors.black,
                             ),
-                            tooltip: 'Logout',
                           ),
                         ),
                       ],
@@ -214,7 +205,6 @@ class _HomePageState extends State<HomePage> {
 
                 const SizedBox(height: 30),
 
-                // app title
                 const Text(
                   'Tailored Trends',
                   style: TextStyle(
@@ -236,7 +226,7 @@ class _HomePageState extends State<HomePage> {
 
                 const SizedBox(height: 25),
 
-                // search bar
+                // Search bar
                 Row(
                   children: [
                     Expanded(
@@ -250,9 +240,8 @@ class _HomePageState extends State<HomePage> {
                             borderRadius: BorderRadius.circular(15),
                             borderSide: BorderSide.none,
                           ),
-                          contentPadding: const EdgeInsets.symmetric(
-                            vertical: 15,
-                          ),
+                          contentPadding:
+                              const EdgeInsets.symmetric(vertical: 15),
                         ),
                       ),
                     ),
@@ -274,7 +263,7 @@ class _HomePageState extends State<HomePage> {
 
                 const SizedBox(height: 25),
 
-                // recommended products
+                // Recommended products heading
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -294,12 +283,10 @@ class _HomePageState extends State<HomePage> {
 
                 const SizedBox(height: 15),
 
-                // display products from the backend
+                // Products from backend
                 FutureBuilder<List<dynamic>>(
                   future: productsFuture,
                   builder: (context, snapshot) {
-
-                    // show loader while products are loading
                     if (snapshot.connectionState ==
                         ConnectionState.waiting) {
                       return const Center(
@@ -312,7 +299,6 @@ class _HomePageState extends State<HomePage> {
                       );
                     }
 
-                    // show error if products cannot be loaded
                     if (snapshot.hasError) {
                       return Center(
                         child: Column(
@@ -328,10 +314,8 @@ class _HomePageState extends State<HomePage> {
                       );
                     }
 
-                    // get the product list
                     final products = snapshot.data ?? [];
 
-                    // check if the list is empty
                     if (products.isEmpty) {
                       return const Center(
                         child: Padding(
@@ -341,28 +325,27 @@ class _HomePageState extends State<HomePage> {
                       );
                     }
 
-                    // show products in a grid
                     return GridView.builder(
                       itemCount: products.length,
                       shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
+                      physics:
+                          const NeverScrollableScrollPhysics(),
                       gridDelegate:
                           const SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: 2,
                         crossAxisSpacing: 15,
                         mainAxisSpacing: 20,
-                        childAspectRatio: 0.65,
+                        childAspectRatio: 0.78,
                       ),
                       itemBuilder: (context, index) {
-
-                        // get product details from the database
                         final product = products[index];
 
                         final name =
                             product['name']?.toString() ?? 'Product';
 
                         final price =
-                            num.tryParse(product['price'].toString()) ?? 0;
+                            num.tryParse(product['price'].toString()) ??
+                                0;
 
                         final imageUrl =
                             product['image_url']?.toString() ?? '';
@@ -370,7 +353,6 @@ class _HomePageState extends State<HomePage> {
                         final productId =
                             int.tryParse(product['id'].toString()) ?? 0;
 
-                        // pass product details to the card
                         return ProductCard(
                           name: name,
                           price: '₹${price.toStringAsFixed(0)}',
@@ -392,7 +374,7 @@ class _HomePageState extends State<HomePage> {
         ),
       ),
 
-      // glassmorphism bottom navigation
+      // Glassmorphism bottom navigation
       bottomNavigationBar: ClipRRect(
         borderRadius: const BorderRadius.vertical(
           top: Radius.circular(25),
@@ -427,7 +409,7 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // select a local image based on product name
+  // Select a local image based on product name
   String? getFallbackImage(String name) {
     final productName = name.toLowerCase();
 
@@ -453,7 +435,7 @@ class _HomePageState extends State<HomePage> {
 }
 
 
-// product card
+// Product card
 class ProductCard extends StatelessWidget {
   final String name;
   final String price;
@@ -475,8 +457,7 @@ class ProductCard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-
-        // product image
+        // Product image
         Expanded(
           child: Container(
             width: double.infinity,
@@ -486,8 +467,6 @@ class ProductCard extends StatelessWidget {
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(15),
-
-              // load image from URL if available
               child: imageUrl.isNotEmpty
                   ? Image.network(
                       imageUrl,
@@ -503,7 +482,7 @@ class ProductCard extends StatelessWidget {
 
         const SizedBox(height: 8),
 
-        // product name
+        // Product name
         Text(
           name,
           maxLines: 1,
@@ -516,7 +495,7 @@ class ProductCard extends StatelessWidget {
 
         const SizedBox(height: 5),
 
-        // product price
+        // Product price
         Text(
           price,
           style: const TextStyle(
@@ -530,23 +509,28 @@ class ProductCard extends StatelessWidget {
         // Add to cart button
         SizedBox(
           width: double.infinity,
+          height: 42,
           child: ElevatedButton(
             onPressed: onAddToCart,
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.black,
               foregroundColor: Colors.white,
+              padding: EdgeInsets.zero,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(10),
               ),
             ),
-            child: const Text('Add to Cart'),
+            child: const Text(
+              'Add to Cart',
+              style: TextStyle(fontSize: 14),
+            ),
           ),
         ),
       ],
     );
   }
 
-  // show local image if URL is not available
+  // Show local image if URL is unavailable
   Widget buildFallbackImage() {
     if (fallbackImage != null) {
       return Image.asset(
@@ -561,7 +545,7 @@ class ProductCard extends StatelessWidget {
     return buildPlaceholder();
   }
 
-  // show an icon if the image is unavailable
+  // Show placeholder if image is unavailable
   Widget buildPlaceholder() {
     return const Center(
       child: Icon(
@@ -574,7 +558,4 @@ class ProductCard extends StatelessWidget {
 }
 
 
-
-
-
-
+sddsds

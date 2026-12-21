@@ -1,22 +1,27 @@
+
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-class CartService{
-  static const String baseUrl = 'http:''flutterapp-pmkd.onrender.com';
+class CartService {
+  // Render backend URL
+  static const String baseUrl =
+      'https://flutterapp-pmkd.onrender.com';
 
+  // Get the logged-in user's access token
   String? get accessToken {
     return Supabase.instance.client.auth.currentSession?.accessToken;
   }
 
+  // Headers for authenticated requests
   Map<String, String> get headers {
-    return{
+    return {
       'Content-Type': 'application/json',
       'Authorization': 'Bearer ${accessToken ?? ''}',
     };
   }
 
-    // Add product to cart
+  // Add product to cart
   Future<Map<String, dynamic>> addToCart(
     int productId, {
     int quantity = 1,
@@ -29,13 +34,17 @@ class CartService{
         'quantity': quantity,
       }),
     );
-        if (response.statusCode == 200) {
+
+    if (response.statusCode == 200) {
       return jsonDecode(response.body);
     } else {
-      throw Exception('Failed to add product to cart: ${response.body}');
+      throw Exception(
+        'Failed to add product to cart: ${response.body}',
+      );
     }
   }
-   // Get cart items
+
+  // Get cart items
   Future<List<dynamic>> getCart() async {
     final response = await http.get(
       Uri.parse('$baseUrl/cart'),
@@ -49,7 +58,8 @@ class CartService{
       throw Exception('Failed to load cart: ${response.body}');
     }
   }
-    // Remove product from cart
+
+  // Remove product from cart
   Future<Map<String, dynamic>> removeFromCart(
     int productId,
   ) async {
@@ -61,10 +71,13 @@ class CartService{
     if (response.statusCode == 200) {
       return jsonDecode(response.body);
     } else {
-      throw Exception('Failed to remove product: ${response.body}');
+      throw Exception(
+        'Failed to remove product: ${response.body}',
+      );
     }
   }
-    // Checkout and place order
+
+  // Checkout and place order
   Future<Map<String, dynamic>> checkout() async {
     final response = await http.post(
       Uri.parse('$baseUrl/checkout'),
@@ -93,4 +106,3 @@ class CartService{
     }
   }
 }
-
