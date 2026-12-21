@@ -183,7 +183,9 @@ def checkout(
         credentials.credentials
     )
 
-    # Get the user's cart with product details
+
+
+
     cart_response = (
         user_supabase.table("cart")
         .select("*, products(*)")
@@ -199,7 +201,11 @@ def checkout(
             detail="Your cart is empty"
         )
 
-    # Calculate total amount and prepare order items
+
+
+
+
+
     total_amount = 0
     order_items = []
 
@@ -223,7 +229,9 @@ def checkout(
             "price": price
         })
 
-    # Create the main order
+
+
+
     order_response = (
         user_supabase.table("orders")
         .insert({
@@ -242,7 +250,7 @@ def checkout(
 
     order_id = order_response.data[0]["id"]
 
-    # Add products to order_items
+
     for item in order_items:
         item["order_id"] = order_id
 
@@ -250,7 +258,7 @@ def checkout(
         order_items
     ).execute()
 
-    # Clear the cart after checkout
+
     user_supabase.table("cart").delete().eq(
         "user_id", user_id
     ).execute()
@@ -261,5 +269,32 @@ def checkout(
         "total_amount": total_amount,
         "status": "Pending"
     }
+
+
+# Get all orders of the logged-in user
+@app.get("/orders")
+def get_my_orders(
+    user_id: str = Depends(get_current_user),
+    credentials: HTTPAuthorizationCredentials = Depends(security)
+):
+    user_supabase = get_authenticated_supabase(
+        credentials.credentials
+    )
+
+    response = (
+        user_supabase.table("orders")
+        .select("*, order_items(*, products(*))")
+        .eq("user_id", user_id)
+        .order("created_at", desc=True)
+        .execute()
+    )
+
+    return {
+        "orders": response.data
+    }
+
+
+
+
 
 
