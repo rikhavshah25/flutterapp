@@ -1,11 +1,11 @@
 
-// imports
 import 'package:material_ui/material_ui.dart';
 import 'dart:ui';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/auth_service.dart';
 import '../services/product_service.dart';
+import '../services/cart_service.dart';
 import 'login_page.dart';
 
 // home page
@@ -52,6 +52,30 @@ class _HomePageState extends State<HomePage> {
     setState(() {
       productsFuture = ProductService().getProducts();
     });
+  }
+
+  // Add product to cart
+  Future<void> addProductToCart(int productId) async {
+    try {
+      await CartService().addToCart(productId);
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Product added to cart!'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not add product: $error'),
+        ),
+      );
+    }
   }
 
   // logout function
@@ -343,12 +367,20 @@ class _HomePageState extends State<HomePage> {
                         final imageUrl =
                             product['image_url']?.toString() ?? '';
 
+                        final productId =
+                            int.tryParse(product['id'].toString()) ?? 0;
+
                         // pass product details to the card
                         return ProductCard(
                           name: name,
                           price: '₹${price.toStringAsFixed(0)}',
                           imageUrl: imageUrl,
                           fallbackImage: getFallbackImage(name),
+                          onAddToCart: () {
+                            if (productId > 0) {
+                              addProductToCart(productId);
+                            }
+                          },
                         );
                       },
                     );
@@ -427,12 +459,14 @@ class ProductCard extends StatelessWidget {
   final String price;
   final String imageUrl;
   final String? fallbackImage;
+  final VoidCallback onAddToCart;
 
   const ProductCard({
     super.key,
     required this.name,
     required this.price,
     required this.imageUrl,
+    required this.onAddToCart,
     this.fallbackImage,
   });
 
@@ -488,6 +522,24 @@ class ProductCard extends StatelessWidget {
           style: const TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.bold,
+          ),
+        ),
+
+        const SizedBox(height: 8),
+
+        // Add to cart button
+        SizedBox(
+          width: double.infinity,
+          child: ElevatedButton(
+            onPressed: onAddToCart,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.black,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            child: const Text('Add to Cart'),
           ),
         ),
       ],
