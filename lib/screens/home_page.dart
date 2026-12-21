@@ -1,4 +1,5 @@
 
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'dart:ui';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -9,6 +10,7 @@ import '../services/cart_service.dart';
 import 'login_page.dart';
 import 'cart_page.dart';
 import 'profile_page.dart';
+import 'notification_page.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -44,6 +46,26 @@ class _HomePageState extends State<HomePage> {
     setState(() {
       userName = name;
     });
+  }
+
+  // Open profile page
+  void openProfile() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const ProfilePage(),
+      ),
+    );
+  }
+
+  // Open notifications page
+  void openNotifications() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const NotificationPage(),
+      ),
+    );
   }
 
   // Reload products
@@ -83,16 +105,6 @@ class _HomePageState extends State<HomePage> {
       context,
       MaterialPageRoute(
         builder: (context) => const CartPage(),
-      ),
-    );
-  }
-
-  // Open profile page
-  void openProfile() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => const ProfilePage(),
       ),
     );
   }
@@ -177,9 +189,7 @@ class _HomePageState extends State<HomePage> {
                                 AssetImage('assets/person.jpg'),
                           ),
                         ),
-
                         const SizedBox(width: 12),
-
                         Column(
                           crossAxisAlignment:
                               CrossAxisAlignment.start,
@@ -196,9 +206,9 @@ class _HomePageState extends State<HomePage> {
                         ),
                       ],
                     ),
-
                     Row(
                       children: [
+                        // Clickable notification bell
                         Container(
                           width: 48,
                           height: 48,
@@ -206,14 +216,15 @@ class _HomePageState extends State<HomePage> {
                             color: Color(0xFFE0E0E0),
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(
-                            Icons.notifications,
-                            color: Colors.black,
+                          child: IconButton(
+                            onPressed: openNotifications,
+                            icon: const Icon(
+                              Icons.notifications,
+                              color: Colors.black,
+                            ),
                           ),
                         ),
-
                         const SizedBox(width: 10),
-
                         Container(
                           width: 48,
                           height: 48,
@@ -257,8 +268,7 @@ class _HomePageState extends State<HomePage> {
                 TextField(
                   onChanged: (value) {
                     setState(() {
-                      searchQuery =
-                          value.toLowerCase().trim();
+                      searchQuery = value.toLowerCase().trim();
                     });
                   },
                   decoration: InputDecoration(
@@ -461,7 +471,6 @@ class _HomePageState extends State<HomePage> {
                   Icons.male_outlined,
                   size: 27,
                 ),
-
                 const Icon(
                   Icons.female_outlined,
                   size: 27,
@@ -498,7 +507,6 @@ class _HomePageState extends State<HomePage> {
     return null;
   }
 }
-
 
 // Product card
 class ProductCard extends StatelessWidget {
@@ -633,6 +641,7 @@ class ProductCard extends StatelessWidget {
     );
   }
 }
+
 
 
 
