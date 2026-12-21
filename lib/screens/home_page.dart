@@ -7,6 +7,7 @@ import '../services/auth_service.dart';
 import '../services/product_service.dart';
 import '../services/cart_service.dart';
 import 'login_page.dart';
+import 'cart_page.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -26,7 +27,7 @@ class _HomePageState extends State<HomePage> {
     productsFuture = ProductService().getProducts();
   }
 
-  // Get the logged-in user's name
+  // Get logged-in user's name
   void loadUserName() {
     final user = Supabase.instance.client.auth.currentUser;
     final metadata = user?.userMetadata;
@@ -71,6 +72,16 @@ class _HomePageState extends State<HomePage> {
         ),
       );
     }
+  }
+
+  // Open cart page
+  void openCart() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const CartPage(),
+      ),
+    );
   }
 
   // Logout function
@@ -132,6 +143,7 @@ class _HomePageState extends State<HomePage> {
     return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
+          physics: const ClampingScrollPhysics(),
           child: Padding(
             padding: const EdgeInsets.all(20),
             child: Column(
@@ -153,10 +165,7 @@ class _HomePageState extends State<HomePage> {
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
-                              'Hello!',
-                              style: TextStyle(fontSize: 16),
-                            ),
+                            const Text('Hello!'),
                             Text(
                               userName,
                               style: const TextStyle(
@@ -210,7 +219,8 @@ class _HomePageState extends State<HomePage> {
                   style: TextStyle(
                     fontSize: 28,
                     fontWeight: FontWeight.bold,
-                    color: Colors.black,
+               
+               
                   ),
                 ),
 
@@ -218,10 +228,7 @@ class _HomePageState extends State<HomePage> {
 
                 const Text(
                   'Handpicked for you',
-                  style: TextStyle(
-                    fontSize: 16,
-                    color: Colors.black,
-                  ),
+                  style: TextStyle(fontSize: 16),
                 ),
 
                 const SizedBox(height: 25),
@@ -335,7 +342,9 @@ class _HomePageState extends State<HomePage> {
                         crossAxisCount: 2,
                         crossAxisSpacing: 15,
                         mainAxisSpacing: 20,
-                        childAspectRatio: 0.78,
+
+                        // Taller product cards for bigger photos
+                        childAspectRatio: 0.55,
                       ),
                       itemBuilder: (context, index) {
                         final product = products[index];
@@ -385,7 +394,7 @@ class _HomePageState extends State<HomePage> {
             sigmaY: 15,
           ),
           child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 15),
+            padding: const EdgeInsets.symmetric(vertical: 12),
             decoration: BoxDecoration(
               color: Colors.white.withValues(alpha: 0.75),
               border: Border(
@@ -394,13 +403,22 @@ class _HomePageState extends State<HomePage> {
                 ),
               ),
             ),
-            child: const Row(
+            child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
-                Icon(Icons.home_outlined, size: 27),
-                Icon(Icons.shopping_cart_outlined, size: 27),
-                Icon(Icons.male_outlined, size: 27),
-                Icon(Icons.female_outlined, size: 27),
+                const Icon(Icons.home_outlined, size: 27),
+
+                // Clickable cart icon
+                IconButton(
+                  onPressed: openCart,
+                  icon: const Icon(
+                    Icons.shopping_cart_outlined,
+                    size: 27,
+                  ),
+                ),
+
+                const Icon(Icons.male_outlined, size: 27),
+                const Icon(Icons.female_outlined, size: 27),
               ],
             ),
           ),
@@ -409,7 +427,7 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // Select a local image based on product name
+  // Select local image based on product name
   String? getFallbackImage(String name) {
     final productName = name.toLowerCase();
 
@@ -457,7 +475,7 @@ class ProductCard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Product image
+        // Bigger product image
         Expanded(
           child: Container(
             width: double.infinity,
@@ -471,6 +489,18 @@ class ProductCard extends StatelessWidget {
                   ? Image.network(
                       imageUrl,
                       fit: BoxFit.cover,
+                      loadingBuilder:
+                          (context, child, loadingProgress) {
+                        if (loadingProgress == null) {
+                          return child;
+                        }
+
+                        return const Center(
+                          child: CircularProgressIndicator(
+                            color: Colors.black,
+                          ),
+                        );
+                      },
                       errorBuilder: (context, error, stackTrace) {
                         return buildFallbackImage();
                       },
@@ -556,5 +586,3 @@ class ProductCard extends StatelessWidget {
     );
   }
 }
-
-
