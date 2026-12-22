@@ -1,4 +1,5 @@
 
+import 'dart:io';
 import 'dart:ui';
 
 import 'package:material_ui/material_ui.dart';
@@ -7,10 +8,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/auth_service.dart';
 import '../services/product_service.dart';
 import '../services/cart_service.dart';
+
 import 'login_page.dart';
 import 'cart_page.dart';
 import 'profile_page.dart';
 import 'notification_page.dart';
+import 'product_details_page.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -64,6 +67,18 @@ class _HomePageState extends State<HomePage> {
       context,
       MaterialPageRoute(
         builder: (context) => const NotificationPage(),
+      ),
+    );
+  }
+
+  // Open product details page
+  void openProductDetails(Map<String, dynamic> product) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ProductDetailsPage(
+          product: product,
+        ),
       ),
     );
   }
@@ -191,8 +206,7 @@ class _HomePageState extends State<HomePage> {
               children: [
                 // Profile section
                 Row(
-                  mainAxisAlignment:
-                      MainAxisAlignment.spaceBetween,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Row(
                       children: [
@@ -316,8 +330,7 @@ class _HomePageState extends State<HomePage> {
                 const SizedBox(height: 25),
 
                 Row(
-                  mainAxisAlignment:
-                      MainAxisAlignment.spaceBetween,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     const Text(
                       'Recommend for you',
@@ -405,27 +418,34 @@ class _HomePageState extends State<HomePage> {
                         childAspectRatio: 0.48,
                       ),
                       itemBuilder: (context, index) {
-                        final product = filteredProducts[index];
+                        final product =
+                            filteredProducts[index];
+
+                        // Convert product data only once
+                        final productData =
+                            Map<String, dynamic>.from(product);
 
                         final name =
-                            product['name']?.toString() ??
+                            productData['name']?.toString() ??
                                 'Product';
 
                         final price = num.tryParse(
-                              product['price'].toString(),
+                              productData['price'].toString(),
                             ) ??
                             0;
 
                         final imageUrl =
-                            product['image_url']?.toString() ?? '';
+                            productData['image_url']?.toString() ??
+                                '';
 
                         final productId = int.tryParse(
-                              product['id'].toString(),
+                              productData['id'].toString(),
                             ) ??
                             0;
 
                         return ProductCard(
                           key: ValueKey(productId),
+                          product: productData,
                           productId: productId,
                           name: name,
                           price:
@@ -433,12 +453,19 @@ class _HomePageState extends State<HomePage> {
                           imageUrl: imageUrl,
                           fallbackImage:
                               getFallbackImage(name),
+
+                          // Open separate product page
+                          onTap: () {
+                            openProductDetails(productData);
+                          },
+
                           onQuantityChanged: (quantity) {
                             return updateProductQuantity(
                               productId,
                               quantity,
                             );
                           },
+
                           onBuyNow: (quantity) {
                             return buyNowProduct(
                               productId,
@@ -537,21 +564,26 @@ class _HomePageState extends State<HomePage> {
 
 // Product card with Add to Cart, quantity selector and Buy Now
 class ProductCard extends StatefulWidget {
+  final Map<String, dynamic> product;
   final int productId;
   final String name;
   final String price;
   final String imageUrl;
   final String? fallbackImage;
 
+  final VoidCallback onTap;
+
   final Future<void> Function(int quantity) onQuantityChanged;
   final Future<void> Function(int quantity) onBuyNow;
 
   const ProductCard({
     super.key,
+    required this.product,
     required this.productId,
     required this.name,
     required this.price,
     required this.imageUrl,
+    required this.onTap,
     required this.onQuantityChanged,
     required this.onBuyNow,
     this.fallbackImage,
@@ -604,8 +636,6 @@ class _ProductCardState extends State<ProductCard> {
   Future<void> buyNow() async {
     if (isUpdating) return;
 
-    // If product is already selected, use its quantity.
-    // Otherwise, add one item.
     final selectedQuantity = quantity == 0 ? 1 : quantity;
 
     setState(() {
@@ -641,51 +671,58 @@ class _ProductCardState extends State<ProductCard> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Product image
+        // Product image - tap to open details
         Expanded(
-          child: Container(
-            width: double.infinity,
-            decoration: BoxDecoration(
-              color: Colors.grey.shade200,
-              borderRadius: BorderRadius.circular(15),
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(15),
-              child: widget.imageUrl.isNotEmpty
-                  ? Image.network(
-                      widget.imageUrl,
-                      fit: BoxFit.cover,
-                      loadingBuilder:
-                          (context, child, loadingProgress) {
-                        if (loadingProgress == null) {
-                          return child;
-                        }
+          child: GestureDetector(
+            onTap: widget.onTap,
+            child: Container(
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: Colors.grey.shade200,
+                borderRadius: BorderRadius.circular(15),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(15),
+                child: widget.imageUrl.isNotEmpty
+                    ? Image.network(
+                        widget.imageUrl,
+                        fit: BoxFit.cover,
+                        loadingBuilder:
+                            (context, child, loadingProgress) {
+                          if (loadingProgress == null) {
+                            return child;
+                          }
 
-                        return const Center(
-                          child: CircularProgressIndicator(
-                            color: Colors.black,
-                          ),
-                        );
-                      },
-                      errorBuilder: (context, error, stackTrace) {
-                        return buildFallbackImage();
-                      },
-                    )
-                  : buildFallbackImage(),
+                          return const Center(
+                            child: CircularProgressIndicator(
+                              color: Colors.black,
+                            ),
+                          );
+                        },
+                        errorBuilder:
+                            (context, error, stackTrace) {
+                          return buildFallbackImage();
+                        },
+                      )
+                    : buildFallbackImage(),
+              ),
             ),
           ),
         ),
 
         const SizedBox(height: 8),
 
-        // Product name
-        Text(
-          widget.name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
+        // Product name - tap to open details
+        GestureDetector(
+          onTap: widget.onTap,
+          child: Text(
+            widget.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
 
@@ -742,7 +779,6 @@ class _ProductCardState extends State<ProductCard> {
                     mainAxisAlignment:
                         MainAxisAlignment.spaceAround,
                     children: [
-                      // Minus button
                       IconButton(
                         onPressed: isUpdating
                             ? null
@@ -759,7 +795,6 @@ class _ProductCardState extends State<ProductCard> {
                         ),
                       ),
 
-                      // Quantity
                       isUpdating
                           ? const SizedBox(
                               height: 16,
@@ -778,7 +813,6 @@ class _ProductCardState extends State<ProductCard> {
                               ),
                             ),
 
-                      // Plus button
                       IconButton(
                         onPressed: isUpdating
                             ? null
@@ -863,6 +897,9 @@ class _ProductCardState extends State<ProductCard> {
     );
   }
 }
+
+
+
 
 
 
