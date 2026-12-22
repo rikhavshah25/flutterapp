@@ -1,15 +1,12 @@
 
-import 'dart:io';
 import 'dart:ui';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../services/auth_service.dart';
 import '../services/product_service.dart';
 import '../services/cart_service.dart';
 
-import 'login_page.dart';
 import 'cart_page.dart';
 import 'profile_page.dart';
 import 'notification_page.dart';
@@ -137,62 +134,6 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // Logout function
-  Future<void> logoutUser() async {
-    final shouldLogout = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Logout'),
-          content: const Text(
-            'Are you sure you want to logout?',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(dialogContext, false);
-              },
-              child: const Text('Cancel'),
-            ),
-            TextButton(
-              onPressed: () {
-                Navigator.pop(dialogContext, true);
-              },
-              child: const Text(
-                'Logout',
-                style: TextStyle(color: Colors.red),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-
-    if (shouldLogout != true) return;
-
-    try {
-      await AuthService().signOut();
-
-      if (!mounted) return;
-
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(
-          builder: (context) => const LoginPage(),
-        ),
-        (route) => false,
-      );
-    } catch (error) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Logout failed: $error'),
-        ),
-      );
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -236,43 +177,22 @@ class _HomePageState extends State<HomePage> {
                         ),
                       ],
                     ),
-                    Row(
-                      children: [
-                        // Notification button
-                        Container(
-                          width: 48,
-                          height: 48,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFFE0E0E0),
-                            shape: BoxShape.circle,
-                          ),
-                          child: IconButton(
-                            onPressed: openNotifications,
-                            icon: const Icon(
-                              Icons.notifications,
-                              color: Colors.black,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
 
-                        // Logout button
-                        Container(
-                          width: 48,
-                          height: 48,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFFE0E0E0),
-                            shape: BoxShape.circle,
-                          ),
-                          child: IconButton(
-                            onPressed: logoutUser,
-                            icon: const Icon(
-                              Icons.logout,
-                              color: Colors.black,
-                            ),
-                          ),
+                    // Notification button only
+                    Container(
+                      width: 48,
+                      height: 48,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFE0E0E0),
+                        shape: BoxShape.circle,
+                      ),
+                      child: IconButton(
+                        onPressed: openNotifications,
+                        icon: const Icon(
+                          Icons.notifications,
+                          color: Colors.black,
                         ),
-                      ],
+                      ),
                     ),
                   ],
                 ),
@@ -897,12 +817,3 @@ class _ProductCardState extends State<ProductCard> {
     );
   }
 }
-
-
-
-
-
-
-
-
-
