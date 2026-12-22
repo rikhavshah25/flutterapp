@@ -1,7 +1,7 @@
 
-import 'package:flutter/gestures.dart';
-import 'package:material_ui/material_ui.dart';
 import 'dart:ui';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/auth_service.dart';
@@ -75,26 +75,17 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
-  // Add product to cart
-  Future<void> addProductToCart(int productId) async {
-    try {
-      await CartService().addToCart(productId);
-
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Product added to cart!'),
-          backgroundColor: Colors.green,
-        ),
-      );
-    } catch (error) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Could not add product: $error'),
-        ),
+  // Update product quantity in the backend cart
+  Future<void> updateProductQuantity(
+    int productId,
+    int quantity,
+  ) async {
+    if (quantity == 0) {
+      await CartService().removeFromCart(productId);
+    } else {
+      await CartService().addToCart(
+        productId,
+        quantity: quantity,
       );
     }
   }
@@ -116,7 +107,9 @@ class _HomePageState extends State<HomePage> {
       builder: (dialogContext) {
         return AlertDialog(
           title: const Text('Logout'),
-          content: const Text('Are you sure you want to logout?'),
+          content: const Text(
+            'Are you sure you want to logout?',
+          ),
           actions: [
             TextButton(
               onPressed: () {
@@ -176,7 +169,8 @@ class _HomePageState extends State<HomePage> {
               children: [
                 // Profile section
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  mainAxisAlignment:
+                      MainAxisAlignment.spaceBetween,
                   children: [
                     Row(
                       children: [
@@ -208,7 +202,7 @@ class _HomePageState extends State<HomePage> {
                     ),
                     Row(
                       children: [
-                        // Clickable notification bell
+                        // Notification button
                         Container(
                           width: 48,
                           height: 48,
@@ -225,6 +219,7 @@ class _HomePageState extends State<HomePage> {
                           ),
                         ),
                         const SizedBox(width: 10),
+                        // Logout button
                         Container(
                           width: 48,
                           height: 48,
@@ -264,7 +259,7 @@ class _HomePageState extends State<HomePage> {
 
                 const SizedBox(height: 25),
 
-                // Working search bar
+                // Search bar
                 TextField(
                   onChanged: (value) {
                     setState(() {
@@ -407,16 +402,19 @@ class _HomePageState extends State<HomePage> {
                             0;
 
                         return ProductCard(
+                          key: ValueKey(productId),
+                          productId: productId,
                           name: name,
                           price:
                               '₹${price.toStringAsFixed(0)}',
                           imageUrl: imageUrl,
                           fallbackImage:
                               getFallbackImage(name),
-                          onAddToCart: () {
-                            if (productId > 0) {
-                              addProductToCart(productId);
-                            }
+                          onQuantityChanged: (quantity) {
+                            return updateProductQuantity(
+                              productId,
+                              quantity,
+                            );
                           },
                         );
                       },
@@ -508,22 +506,67 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
-// Product card
-class ProductCard extends StatelessWidget {
+// Product card with quantity selector
+class ProductCard extends StatefulWidget {
+  final int productId;
   final String name;
   final String price;
   final String imageUrl;
   final String? fallbackImage;
-  final VoidCallback onAddToCart;
+  final Future<void> Function(int quantity) onQuantityChanged;
 
   const ProductCard({
     super.key,
+    required this.productId,
     required this.name,
     required this.price,
     required this.imageUrl,
-    required this.onAddToCart,
+    required this.onQuantityChanged,
     this.fallbackImage,
   });
+
+  @override
+  State<ProductCard> createState() => _ProductCardState();
+}
+
+class _ProductCardState extends State<ProductCard> {
+  int quantity = 0;
+  bool isUpdating = false;
+
+  // Change quantity and update backend
+  Future<void> changeQuantity(int newQuantity) async {
+    if (isUpdating) return;
+
+    final oldQuantity = quantity;
+
+    setState(() {
+      isUpdating = true;
+    });
+
+    try {
+      await widget.onQuantityChanged(newQuantity);
+
+      if (!mounted) return;
+
+      setState(() {
+        quantity = newQuantity;
+        isUpdating = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        quantity = oldQuantity;
+        isUpdating = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not update cart: $error'),
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -540,9 +583,9 @@ class ProductCard extends StatelessWidget {
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(15),
-              child: imageUrl.isNotEmpty
+              child: widget.imageUrl.isNotEmpty
                   ? Image.network(
-                      imageUrl,
+                      widget.imageUrl,
                       fit: BoxFit.cover,
                       loadingBuilder:
                           (context, child, loadingProgress) {
@@ -569,7 +612,7 @@ class ProductCard extends StatelessWidget {
 
         // Product name
         Text(
-          name,
+          widget.name,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(
@@ -582,7 +625,7 @@ class ProductCard extends StatelessWidget {
 
         // Product price
         Text(
-          price,
+          widget.price,
           style: const TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.bold,
@@ -591,25 +634,101 @@ class ProductCard extends StatelessWidget {
 
         const SizedBox(height: 8),
 
-        // Add to cart button
+        // Add to Cart button or quantity selector
         SizedBox(
           width: double.infinity,
           height: 42,
-          child: ElevatedButton(
-            onPressed: onAddToCart,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.black,
-              foregroundColor: Colors.white,
-              padding: EdgeInsets.zero,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-            child: const Text(
-              'Add to Cart',
-              style: TextStyle(fontSize: 14),
-            ),
-          ),
+          child: quantity == 0
+              ? ElevatedButton(
+                  onPressed: isUpdating
+                      ? null
+                      : () => changeQuantity(1),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.black,
+                    foregroundColor: Colors.white,
+                    padding: EdgeInsets.zero,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  child: isUpdating
+                      ? const SizedBox(
+                          height: 18,
+                          width: 18,
+                          child: CircularProgressIndicator(
+                            color: Colors.white,
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : const Text(
+                          'Add to Cart',
+                          style: TextStyle(fontSize: 14),
+                        ),
+                )
+              : Container(
+                  decoration: BoxDecoration(
+                    color: Colors.black,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    mainAxisAlignment:
+                        MainAxisAlignment.spaceAround,
+                    children: [
+                      // Minus button
+                      IconButton(
+                        onPressed: isUpdating
+                            ? null
+                            : () => changeQuantity(quantity - 1),
+                        icon: const Icon(
+                          Icons.remove,
+                          color: Colors.white,
+                          size: 19,
+                        ),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 35,
+                          minHeight: 35,
+                        ),
+                      ),
+
+                      // Quantity
+                      isUpdating
+                          ? const SizedBox(
+                              height: 16,
+                              width: 16,
+                              child: CircularProgressIndicator(
+                                color: Colors.white,
+                                strokeWidth: 2,
+                              ),
+                            )
+                          : Text(
+                              '$quantity',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 15,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+
+                      // Plus button
+                      IconButton(
+                        onPressed: isUpdating
+                            ? null
+                            : () => changeQuantity(quantity + 1),
+                        icon: const Icon(
+                          Icons.add,
+                          color: Colors.white,
+                          size: 19,
+                        ),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 35,
+                          minHeight: 35,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
         ),
       ],
     );
@@ -617,9 +736,9 @@ class ProductCard extends StatelessWidget {
 
   // Show local image if URL is unavailable
   Widget buildFallbackImage() {
-    if (fallbackImage != null) {
+    if (widget.fallbackImage != null) {
       return Image.asset(
-        fallbackImage!,
+        widget.fallbackImage!,
         fit: BoxFit.cover,
         errorBuilder: (context, error, stackTrace) {
           return buildPlaceholder();
