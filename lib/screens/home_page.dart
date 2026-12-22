@@ -75,7 +75,7 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
-  // Update product quantity in the backend cart
+  // Update product quantity in backend cart
   Future<void> updateProductQuantity(
     int productId,
     int quantity,
@@ -86,6 +86,28 @@ class _HomePageState extends State<HomePage> {
       await CartService().addToCart(
         productId,
         quantity: quantity,
+      );
+    }
+  }
+
+  // Buy selected product and open cart
+  Future<void> buyNowProduct(
+    int productId,
+    int quantity,
+  ) async {
+    try {
+      await updateProductQuantity(productId, quantity);
+
+      if (!mounted) return;
+
+      openCart();
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not proceed: $error'),
+        ),
       );
     }
   }
@@ -219,6 +241,7 @@ class _HomePageState extends State<HomePage> {
                           ),
                         ),
                         const SizedBox(width: 10),
+
                         // Logout button
                         Container(
                           width: 48,
@@ -379,7 +402,7 @@ class _HomePageState extends State<HomePage> {
                         crossAxisCount: 2,
                         crossAxisSpacing: 15,
                         mainAxisSpacing: 20,
-                        childAspectRatio: 0.55,
+                        childAspectRatio: 0.48,
                       ),
                       itemBuilder: (context, index) {
                         final product = filteredProducts[index];
@@ -412,6 +435,12 @@ class _HomePageState extends State<HomePage> {
                               getFallbackImage(name),
                           onQuantityChanged: (quantity) {
                             return updateProductQuantity(
+                              productId,
+                              quantity,
+                            );
+                          },
+                          onBuyNow: (quantity) {
+                            return buyNowProduct(
                               productId,
                               quantity,
                             );
@@ -506,14 +535,16 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
-// Product card with quantity selector
+// Product card with Add to Cart, quantity selector and Buy Now
 class ProductCard extends StatefulWidget {
   final int productId;
   final String name;
   final String price;
   final String imageUrl;
   final String? fallbackImage;
+
   final Future<void> Function(int quantity) onQuantityChanged;
+  final Future<void> Function(int quantity) onBuyNow;
 
   const ProductCard({
     super.key,
@@ -522,6 +553,7 @@ class ProductCard extends StatefulWidget {
     required this.price,
     required this.imageUrl,
     required this.onQuantityChanged,
+    required this.onBuyNow,
     this.fallbackImage,
   });
 
@@ -563,6 +595,42 @@ class _ProductCardState extends State<ProductCard> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Could not update cart: $error'),
+        ),
+      );
+    }
+  }
+
+  // Buy Now function
+  Future<void> buyNow() async {
+    if (isUpdating) return;
+
+    // If product is already selected, use its quantity.
+    // Otherwise, add one item.
+    final selectedQuantity = quantity == 0 ? 1 : quantity;
+
+    setState(() {
+      isUpdating = true;
+    });
+
+    try {
+      await widget.onBuyNow(selectedQuantity);
+
+      if (!mounted) return;
+
+      setState(() {
+        quantity = selectedQuantity;
+        isUpdating = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        isUpdating = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not proceed: $error'),
         ),
       );
     }
@@ -730,6 +798,41 @@ class _ProductCardState extends State<ProductCard> {
                   ),
                 ),
         ),
+
+        const SizedBox(height: 7),
+
+        // Buy Now button
+        SizedBox(
+          width: double.infinity,
+          height: 38,
+          child: OutlinedButton(
+            onPressed: isUpdating ? null : buyNow,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.black,
+              side: const BorderSide(color: Colors.black),
+              padding: EdgeInsets.zero,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            child: isUpdating
+                ? const SizedBox(
+                    height: 17,
+                    width: 17,
+                    child: CircularProgressIndicator(
+                      color: Colors.black,
+                      strokeWidth: 2,
+                    ),
+                  )
+                : const Text(
+                    'Buy Now',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+          ),
+        ),
       ],
     );
   }
@@ -760,6 +863,7 @@ class _ProductCardState extends State<ProductCard> {
     );
   }
 }
+
 
 
 
