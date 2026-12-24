@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/auth_service.dart';
 import 'login_page.dart';
+import 'my_orders_page.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -82,6 +83,16 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
+  // Open My Orders
+  void openMyOrders() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const MyOrdersPage(),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = Supabase.instance.client.auth.currentUser;
@@ -96,7 +107,6 @@ class _ProfilePageState extends State<ProfilePage> {
 
     return Scaffold(
       backgroundColor: Colors.white,
-
       appBar: AppBar(
         title: const Text(
           'My Profile',
@@ -117,7 +127,6 @@ class _ProfilePageState extends State<ProfilePage> {
             children: [
               const SizedBox(height: 35),
 
-              // Profile photo
               const CircleAvatar(
                 radius: 55,
                 backgroundColor: Color(0xFFEAEAEA),
@@ -126,7 +135,6 @@ class _ProfilePageState extends State<ProfilePage> {
 
               const SizedBox(height: 20),
 
-              // User name
               Text(
                 name,
                 style: const TextStyle(
@@ -137,7 +145,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
               const SizedBox(height: 35),
 
-              // Name details
+              // Full name
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(18),
@@ -169,7 +177,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
               const SizedBox(height: 15),
 
-              // Email details
+              // Email
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(18),
@@ -199,9 +207,51 @@ class _ProfilePageState extends State<ProfilePage> {
                 ),
               ),
 
-              const SizedBox(height: 35),
+              const SizedBox(height: 25),
 
-              // Logout option
+              // My Orders
+              Container(
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF5F5F5),
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: ListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 8,
+                  ),
+                  leading: const Icon(
+                    Icons.shopping_bag_outlined,
+                    color: Colors.black,
+                    size: 25,
+                  ),
+                  title: const Text(
+                    'My Orders',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  subtitle: const Text(
+                    'View your order history and status',
+                    style: TextStyle(
+                      color: Colors.grey,
+                      fontSize: 12,
+                    ),
+                  ),
+                  trailing: const Icon(
+                    Icons.arrow_forward_ios,
+                    color: Colors.black,
+                    size: 16,
+                  ),
+                  onTap: openMyOrders,
+                ),
+              ),
+
+              const SizedBox(height: 15),
+
+              // Logout
               Container(
                 width: double.infinity,
                 decoration: BoxDecoration(
@@ -257,8 +307,4 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 }
-
-
-
-
 

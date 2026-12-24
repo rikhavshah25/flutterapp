@@ -1,3 +1,4 @@
+
 import 'package:material_ui/material_ui.dart';
 
 import '../services/cart_service.dart';
@@ -12,21 +13,28 @@ class CartPage extends StatefulWidget {
 class _CartPageState extends State<CartPage> {
   late Future<List<dynamic>> cartFuture;
 
+  bool isCheckingOut = false;
+
   @override
   void initState() {
     super.initState();
     loadCart();
   }
 
-  // Load cart items
   void loadCart() {
     cartFuture = CartService().getCart();
   }
 
-  // Remove product from cart
-  Future<void> removeItem(int productId) async {
+  // Remove a particular product and size
+  Future<void> removeItem(
+    int productId,
+    String selectedSize,
+  ) async {
     try {
-      await CartService().removeFromCart(productId);
+      await CartService().removeFromCart(
+        productId,
+        selectedSize: selectedSize,
+      );
 
       if (!mounted) return;
 
@@ -35,22 +43,98 @@ class _CartPageState extends State<CartPage> {
       });
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Product removed from cart')),
+        const SnackBar(
+          content: Text('Product removed from cart'),
+        ),
       );
     } catch (error) {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not remove product: $error')),
+        SnackBar(
+          content: Text('Could not remove product: $error'),
+        ),
       );
     }
   }
 
-  // Select local image based on product name
+  // Place order
+  Future<void> placeOrder() async {
+    final shouldPlaceOrder = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Confirm Order'),
+          content: const Text(
+            'Are you sure you want to place this order?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, false);
+              },
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, true);
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.black,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Place Order'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (shouldPlaceOrder != true) return;
+
+    setState(() {
+      isCheckingOut = true;
+    });
+
+    try {
+      final response = await CartService().checkout();
+
+      if (!mounted) return;
+
+      setState(() {
+        loadCart();
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Order #${response['order_id']} placed successfully!',
+          ),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not place order: $error'),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          isCheckingOut = false;
+        });
+      }
+    }
+  }
+
   String? getFallbackImage(String name) {
     final productName = name.toLowerCase();
 
-    if (productName.contains('cargo') || productName.contains('black pants')) {
+    if (productName.contains('cargo') ||
+        productName.contains('black pants')) {
       return 'assets/black_pant.jpg';
     }
 
@@ -69,7 +153,6 @@ class _CartPageState extends State<CartPage> {
     return null;
   }
 
-  // Display local product image
   Widget buildFallbackImage(String name) {
     final image = getFallbackImage(name);
 
@@ -88,13 +171,15 @@ class _CartPageState extends State<CartPage> {
     return buildPlaceholder();
   }
 
-  // Placeholder for unavailable images
   Widget buildPlaceholder() {
     return Container(
       width: 95,
       height: 110,
       color: Colors.grey.shade200,
-      child: const Icon(Icons.image_not_supported, color: Colors.grey),
+      child: const Icon(
+        Icons.image_not_supported,
+        color: Colors.grey,
+      ),
     );
   }
 
@@ -102,11 +187,13 @@ class _CartPageState extends State<CartPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-
       appBar: AppBar(
         title: const Text(
           'My Cart',
-          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.black),
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            color: Colors.black,
+          ),
         ),
         backgroundColor: Colors.white,
         foregroundColor: Colors.black,
@@ -118,7 +205,9 @@ class _CartPageState extends State<CartPage> {
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(
-              child: CircularProgressIndicator(color: Colors.black),
+              child: CircularProgressIndicator(
+                color: Colors.black,
+              ),
             );
           }
 
@@ -157,7 +246,10 @@ class _CartPageState extends State<CartPage> {
                   SizedBox(height: 15),
                   Text(
                     'Your cart is empty',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   SizedBox(height: 5),
                   Text('Add some products to get started!'),
@@ -166,7 +258,6 @@ class _CartPageState extends State<CartPage> {
             );
           }
 
-          // Calculate total amount
           num totalAmount = 0;
 
           for (final item in items) {
@@ -174,16 +265,17 @@ class _CartPageState extends State<CartPage> {
 
             if (product == null) continue;
 
-            final price = num.tryParse(product['price'].toString()) ?? 0;
+            final price =
+                num.tryParse(product['price'].toString()) ?? 0;
 
-            final quantity = int.tryParse(item['quantity'].toString()) ?? 1;
+            final quantity =
+                int.tryParse(item['quantity'].toString()) ?? 1;
 
             totalAmount += price * quantity;
           }
 
           return Column(
             children: [
-              // Cart product list
               Expanded(
                 child: ListView.builder(
                   padding: const EdgeInsets.all(16),
@@ -199,15 +291,20 @@ class _CartPageState extends State<CartPage> {
                     final productId =
                         int.tryParse(item['product_id'].toString()) ?? 0;
 
-                    final name = product['name']?.toString() ?? 'Product';
+                    final name =
+                        product['name']?.toString() ?? 'Product';
 
-                    final imageUrl = product['image_url']?.toString() ?? '';
+                    final imageUrl =
+                        product['image_url']?.toString() ?? '';
 
                     final price =
                         num.tryParse(product['price'].toString()) ?? 0;
 
                     final quantity =
                         int.tryParse(item['quantity'].toString()) ?? 1;
+
+                    final selectedSize =
+                        item['selected_size']?.toString() ?? 'M';
 
                     return Container(
                       margin: const EdgeInsets.only(bottom: 15),
@@ -218,7 +315,6 @@ class _CartPageState extends State<CartPage> {
                       ),
                       child: Row(
                         children: [
-                          // Product image
                           ClipRRect(
                             borderRadius: BorderRadius.circular(12),
                             child: imageUrl.isNotEmpty
@@ -227,7 +323,8 @@ class _CartPageState extends State<CartPage> {
                                     width: 95,
                                     height: 110,
                                     fit: BoxFit.cover,
-                                    errorBuilder: (context, error, stackTrace) {
+                                    errorBuilder:
+                                        (context, error, stackTrace) {
                                       return buildFallbackImage(name);
                                     },
                                   )
@@ -236,10 +333,10 @@ class _CartPageState extends State<CartPage> {
 
                           const SizedBox(width: 14),
 
-                          // Product details
                           Expanded(
                             child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                              crossAxisAlignment:
+                                  CrossAxisAlignment.start,
                               children: [
                                 Text(
                                   name,
@@ -263,15 +360,24 @@ class _CartPageState extends State<CartPage> {
 
                                 const SizedBox(height: 5),
 
+                                Text('Size: $selectedSize'),
                                 Text('Quantity: $quantity'),
+
+                                const SizedBox(height: 4),
+
+                                Text(
+                                  'Subtotal: ₹${(price * quantity).toStringAsFixed(0)}',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
                               ],
                             ),
                           ),
 
-                          // Remove button
                           IconButton(
                             onPressed: () {
-                              removeItem(productId);
+                              removeItem(productId, selectedSize);
                             },
                             icon: const Icon(
                               Icons.delete_outline,
@@ -285,7 +391,6 @@ class _CartPageState extends State<CartPage> {
                 ),
               ),
 
-              // Total amount
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
@@ -298,11 +403,11 @@ class _CartPageState extends State<CartPage> {
                     ),
                   ],
                 ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                child: Column(
                   children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    Row(
+                      mainAxisAlignment:
+                          MainAxisAlignment.spaceBetween,
                       children: [
                         const Text(
                           'Total Amount',
@@ -317,9 +422,38 @@ class _CartPageState extends State<CartPage> {
                         ),
                       ],
                     ),
-                    const Text(
-                      'Items added',
-                      style: TextStyle(color: Colors.grey, fontSize: 13),
+
+                    const SizedBox(height: 15),
+
+                    SizedBox(
+                      width: double.infinity,
+                      height: 52,
+                      child: ElevatedButton(
+                        onPressed:
+                            isCheckingOut ? null : placeOrder,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.black,
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        child: isCheckingOut
+                            ? const SizedBox(
+                                height: 22,
+                                width: 22,
+                                child: CircularProgressIndicator(
+                                  color: Colors.white,
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Text(
+                                'PLACE ORDER',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                      ),
                     ),
                   ],
                 ),

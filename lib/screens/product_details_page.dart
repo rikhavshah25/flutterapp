@@ -1,5 +1,6 @@
 
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/cart_service.dart';
 import 'cart_page.dart';
@@ -18,10 +19,28 @@ class ProductDetailsPage extends StatefulWidget {
 
 class _ProductDetailsPageState extends State<ProductDetailsPage> {
   final CartService cartService = CartService();
+  final SupabaseClient supabase = Supabase.instance.client;
+
+  final TextEditingController reviewController = TextEditingController();
 
   int quantity = 1;
   int selectedColorIndex = 0;
+  String selectedSize = 'M';
+
+  int selectedRating = 5;
+
   bool isLoading = false;
+  bool isSubmittingReview = false;
+
+  List<dynamic> reviews = [];
+
+  final List<String> availableSizes = [
+    'XS',
+    'S',
+    'M',
+    'L',
+    'XL',
+  ];
 
   final List<Map<String, dynamic>> availableColors = [
     {'name': 'Black', 'color': Colors.black},
@@ -56,10 +75,141 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
     return availableColors[selectedColorIndex]['name'] as String;
   }
 
-  Future<void> addProductToCart({required bool buyNow}) async {
+  double get averageRating {
+    if (reviews.isEmpty) return 0;
+
+    double total = 0;
+
+    for (final review in reviews) {
+      total +=
+          double.tryParse('${review['rating']}') ?? 0;
+    }
+
+    return total / reviews.length;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    loadReviews();
+  }
+
+  @override
+  void dispose() {
+    reviewController.dispose();
+    super.dispose();
+  }
+
+  // Load customer reviews from Supabase
+  Future<void> loadReviews() async {
+    try {
+      final response = await supabase
+          .from('product_reviews')
+          .select()
+          .eq('product_id', productId)
+          .order('created_at', ascending: false);
+
+      if (!mounted) return;
+
+      setState(() {
+        reviews = response;
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not load reviews: $error'),
+        ),
+      );
+    }
+  }
+
+  // Add or update the logged-in user's review
+  Future<void> submitReview() async {
+    final user = supabase.auth.currentUser;
+    final reviewText = reviewController.text.trim();
+
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please login to write a review'),
+        ),
+      );
+      return;
+    }
+
+    if (reviewText.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please write your review'),
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      isSubmittingReview = true;
+    });
+
+    try {
+      final metadata = user.userMetadata;
+
+      final reviewerName =
+          metadata?['full_name']?.toString() ??
+          metadata?['name']?.toString() ??
+          user.email?.split('@').first ??
+          'Customer';
+
+      await supabase.from('product_reviews').upsert(
+        {
+          'product_id': productId,
+          'user_id': user.id,
+          'reviewer_name': reviewerName,
+          'rating': selectedRating,
+          'review': reviewText,
+        },
+        onConflict: 'product_id,user_id',
+      );
+
+      reviewController.clear();
+
+      await loadReviews();
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Your review has been saved'),
+          backgroundColor: Colors.black87,
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not submit review: $error'),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          isSubmittingReview = false;
+        });
+      }
+    }
+  }
+
+  // Add product to cart
+  Future<void> addProductToCart({
+    required bool buyNow,
+  }) async {
     if (productId == 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Invalid product ID')),
+        const SnackBar(
+          content: Text('Invalid product ID'),
+        ),
       );
       return;
     }
@@ -72,6 +222,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
       await cartService.addToCart(
         productId,
         quantity: quantity,
+        selectedSize: selectedSize,
       );
 
       if (!mounted) return;
@@ -80,7 +231,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
         Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (context) => CartPage(),
+            builder: (context) => const CartPage(),
           ),
         );
       } else {
@@ -108,6 +259,182 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
     }
   }
 
+  Widget buildRatingStars({
+    required int rating,
+    required Function(int) onChanged,
+    double size = 25,
+  }) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: List.generate(5, (index) {
+        return IconButton(
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(),
+          onPressed: () => onChanged(index + 1),
+          icon: Icon(
+            index < rating ? Icons.star : Icons.star_border,
+            color: const Color(0xFFFFB800),
+            size: size,
+          ),
+        );
+      }),
+    );
+  }
+
+  Widget buildReviewsSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Customer Reviews',
+          style: TextStyle(
+            fontSize: 19,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+
+        const SizedBox(height: 12),
+
+        if (reviews.isNotEmpty)
+          Row(
+            children: [
+              const Icon(
+                Icons.star,
+                color: Color(0xFFFFB800),
+                size: 25,
+              ),
+              const SizedBox(width: 5),
+              Text(
+                averageRating.toStringAsFixed(1),
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '(${reviews.length} reviews)',
+                style: const TextStyle(color: Colors.grey),
+              ),
+            ],
+          )
+        else
+          const Text(
+            'No reviews yet. Be the first to review!',
+            style: TextStyle(color: Colors.grey),
+          ),
+
+        const SizedBox(height: 18),
+
+        const Text(
+          'Write your review',
+          style: TextStyle(fontWeight: FontWeight.w600),
+        ),
+
+        const SizedBox(height: 8),
+
+        buildRatingStars(
+          rating: selectedRating,
+          onChanged: (value) {
+            setState(() {
+              selectedRating = value;
+            });
+          },
+        ),
+
+        const SizedBox(height: 10),
+
+        TextField(
+          controller: reviewController,
+          maxLines: 3,
+          decoration: InputDecoration(
+            hintText: 'Share your experience with this product...',
+            filled: true,
+            fillColor: const Color(0xFFF5F5F5),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide.none,
+            ),
+          ),
+        ),
+
+        const SizedBox(height: 12),
+
+        SizedBox(
+          width: double.infinity,
+          height: 48,
+          child: ElevatedButton(
+            onPressed: isSubmittingReview ? null : submitReview,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.black,
+              foregroundColor: Colors.white,
+            ),
+            child: isSubmittingReview
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      color: Colors.white,
+                      strokeWidth: 2,
+                    ),
+                  )
+                : const Text('SUBMIT REVIEW'),
+          ),
+        ),
+
+        const SizedBox(height: 22),
+
+        if (reviews.isNotEmpty)
+          ...reviews.map((review) {
+            final name =
+                review['reviewer_name']?.toString() ?? 'Customer';
+
+            final rating =
+                int.tryParse('${review['rating']}') ?? 0;
+
+            final comment =
+                review['review']?.toString() ?? '';
+
+            return Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(15),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF7F7F7),
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Row(
+                    children: List.generate(
+                      5,
+                      (index) => Icon(
+                        index < rating
+                            ? Icons.star
+                            : Icons.star_border,
+                        size: 17,
+                        color: const Color(0xFFFFB800),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(comment),
+                ],
+              ),
+            );
+          }),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -130,13 +457,14 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (context) => CartPage(),
+                  builder: (context) => const CartPage(),
                 ),
               );
             },
           ),
         ],
       ),
+
       body: SingleChildScrollView(
         padding: const EdgeInsets.only(bottom: 25),
         child: Column(
@@ -171,7 +499,6 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Product name and price
                   Text(
                     productName,
                     style: const TextStyle(
@@ -192,7 +519,6 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
 
                   const SizedBox(height: 12),
 
-                  // Rating
                   Row(
                     children: [
                       const Icon(
@@ -202,7 +528,9 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
                       ),
                       const SizedBox(width: 5),
                       Text(
-                        '${widget.product['rating'] ?? '4.5'}',
+                        reviews.isEmpty
+                            ? 'No ratings'
+                            : averageRating.toStringAsFixed(1),
                         style: const TextStyle(
                           fontWeight: FontWeight.w600,
                         ),
@@ -213,6 +541,67 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
                         style: TextStyle(color: Colors.grey),
                       ),
                     ],
+                  ),
+
+                  const SizedBox(height: 25),
+
+                  // Size selection
+                  const Text(
+                    'Select Size',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+
+                  const SizedBox(height: 12),
+
+                  Wrap(
+                    spacing: 10,
+                    children: availableSizes.map((size) {
+                      final isSelected = selectedSize == size;
+
+                      return GestureDetector(
+                        onTap: () {
+                          setState(() {
+                            selectedSize = size;
+                          });
+                        },
+                        child: Container(
+                          width: 48,
+                          height: 45,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? Colors.black
+                                : Colors.white,
+                            border: Border.all(
+                              color: Colors.black,
+                            ),
+                            borderRadius: BorderRadius.circular(9),
+                          ),
+                          child: Text(
+                            size,
+                            style: TextStyle(
+                              color: isSelected
+                                  ? Colors.white
+                                  : Colors.black,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+
+                  const SizedBox(height: 10),
+
+                  Text(
+                    'Selected Size: $selectedSize',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: Colors.grey,
+                    ),
                   ),
 
                   const SizedBox(height: 25),
@@ -354,7 +743,9 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
                                 });
                               }
                             : null,
-                        icon: const Icon(Icons.remove_circle_outline),
+                        icon: const Icon(
+                          Icons.remove_circle_outline,
+                        ),
                       ),
                       Text(
                         '$quantity',
@@ -369,14 +760,20 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
                             quantity++;
                           });
                         },
-                        icon: const Icon(Icons.add_circle_outline),
+                        icon: const Icon(
+                          Icons.add_circle_outline,
+                        ),
                       ),
                     ],
                   ),
 
                   const SizedBox(height: 25),
 
-                  // Add to Cart
+                  // Customer reviews
+                  buildReviewsSection(),
+
+                  const SizedBox(height: 25),
+
                   SizedBox(
                     width: double.infinity,
                     height: 52,
@@ -402,7 +799,6 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
 
                   const SizedBox(height: 12),
 
-                  // Buy Now
                   SizedBox(
                     width: double.infinity,
                     height: 52,
