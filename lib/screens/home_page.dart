@@ -25,8 +25,15 @@ class _HomePageState extends State<HomePage> {
 
   String selectedCategory = 'All Categories';
   String selectedPriceRange = 'All Prices';
+  String selectedSort = 'Recommended';
 
   late Future<List<dynamic>> productsFuture;
+
+  // Wishlist product IDs
+  final Set<int> wishlistIds = {};
+
+  // Recently viewed products
+  final List<Map<String, dynamic>> recentlyViewed = [];
 
   final List<String> priceRanges = [
     'All Prices',
@@ -34,6 +41,13 @@ class _HomePageState extends State<HomePage> {
     '₹500 - ₹1,000',
     '₹1,000 - ₹2,000',
     'Above ₹2,000',
+  ];
+
+  final List<String> sortOptions = [
+    'Recommended',
+    'Price: Low to High',
+    'Price: High to Low',
+    'Name: A to Z',
   ];
 
   @override
@@ -81,14 +95,48 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // Open product details page
+  // Add product to recently viewed and open details
   void openProductDetails(Map<String, dynamic> product) {
+    setState(() {
+      recentlyViewed.removeWhere(
+        (item) => item['id'].toString() == product['id'].toString(),
+      );
+
+      recentlyViewed.insert(0, product);
+
+      if (recentlyViewed.length > 10) {
+        recentlyViewed.removeLast();
+      }
+    });
+
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => ProductDetailsPage(
           product: product,
         ),
+      ),
+    );
+  }
+
+  // Add or remove product from wishlist
+  void toggleWishlist(int productId) {
+    setState(() {
+      if (wishlistIds.contains(productId)) {
+        wishlistIds.remove(productId);
+      } else {
+        wishlistIds.add(productId);
+      }
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          wishlistIds.contains(productId)
+              ? 'Added to Wishlist'
+              : 'Removed from Wishlist',
+        ),
+        duration: const Duration(seconds: 1),
       ),
     );
   }
@@ -120,21 +168,11 @@ class _HomePageState extends State<HomePage> {
     int productId,
     int quantity,
   ) async {
-    try {
-      await updateProductQuantity(productId, quantity);
+    await updateProductQuantity(productId, quantity);
 
-      if (!mounted) return;
+    if (!mounted) return;
 
-      openCart();
-    } catch (error) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Could not proceed: $error'),
-        ),
-      );
-    }
+    openCart();
   }
 
   // Open cart page
@@ -145,6 +183,101 @@ class _HomePageState extends State<HomePage> {
         builder: (context) => const CartPage(),
       ),
     );
+  }
+
+  // Check price filter
+  bool matchesPriceRange(num price) {
+    switch (selectedPriceRange) {
+      case 'Under ₹500':
+        return price < 500;
+
+      case '₹500 - ₹1,000':
+        return price >= 500 && price <= 1000;
+
+      case '₹1,000 - ₹2,000':
+        return price > 1000 && price <= 2000;
+
+      case 'Above ₹2,000':
+        return price > 2000;
+
+      default:
+        return true;
+    }
+  }
+
+  // Apply search and filters
+  bool matchesFilters(Map<String, dynamic> product) {
+    final name =
+        product['name']?.toString().toLowerCase() ?? '';
+
+    final category =
+        product['category']?.toString() ?? '';
+
+    final price = num.tryParse(
+          product['price']?.toString() ?? '',
+        ) ??
+        0;
+
+    final matchesSearch = name.contains(searchQuery);
+
+    final matchesCategory =
+        selectedCategory == 'All Categories' ||
+        category.toLowerCase() ==
+            selectedCategory.toLowerCase();
+
+    return matchesSearch &&
+        matchesCategory &&
+        matchesPriceRange(price);
+  }
+
+  // Sort products
+  void sortProducts(List<dynamic> products) {
+    switch (selectedSort) {
+      case 'Price: Low to High':
+        products.sort((a, b) {
+          final priceA = num.tryParse(
+                a['price']?.toString() ?? '',
+              ) ??
+              0;
+
+          final priceB = num.tryParse(
+                b['price']?.toString() ?? '',
+              ) ??
+              0;
+
+          return priceA.compareTo(priceB);
+        });
+        break;
+
+      case 'Price: High to Low':
+        products.sort((a, b) {
+          final priceA = num.tryParse(
+                a['price']?.toString() ?? '',
+              ) ??
+              0;
+
+          final priceB = num.tryParse(
+                b['price']?.toString() ?? '',
+              ) ??
+              0;
+
+          return priceB.compareTo(priceA);
+        });
+        break;
+
+      case 'Name: A to Z':
+        products.sort((a, b) {
+          return (a['name'] ?? '')
+              .toString()
+              .toLowerCase()
+              .compareTo(
+                (b['name'] ?? '')
+                    .toString()
+                    .toLowerCase(),
+              );
+        });
+        break;
+    }
   }
 
   // Open filter dialog
@@ -169,86 +302,82 @@ class _HomePageState extends State<HomePage> {
                   fontWeight: FontWeight.bold,
                 ),
               ),
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Category',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 15,
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Category',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+
+                  const SizedBox(height: 10),
+
+                  DropdownButtonFormField<String>(
+                    value: tempCategory,
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      filled: true,
+                      fillColor: const Color(0xFFF5F5F5),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
                       ),
                     ),
+                    items: categories.map((category) {
+                      return DropdownMenuItem<String>(
+                        value: category,
+                        child: Text(category),
+                      );
+                    }).toList(),
+                    onChanged: (value) {
+                      if (value != null) {
+                        setDialogState(() {
+                          tempCategory = value;
+                        });
+                      }
+                    },
+                  ),
 
-                    const SizedBox(height: 10),
+                  const SizedBox(height: 20),
 
-                    DropdownButtonFormField<String>(
-                      value: tempCategory,
-                      isExpanded: true,
-                      decoration: InputDecoration(
-                        filled: true,
-                        fillColor: const Color(0xFFF5F5F5),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide.none,
-                        ),
-                      ),
-                      items: categories.map((category) {
-                        return DropdownMenuItem<String>(
-                          value: category,
-                          child: Text(category),
-                        );
-                      }).toList(),
-                      onChanged: (value) {
-                        if (value != null) {
-                          setDialogState(() {
-                            tempCategory = value;
-                          });
-                        }
-                      },
+                  const Text(
+                    'Price Range',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
                     ),
+                  ),
 
-                    const SizedBox(height: 22),
+                  const SizedBox(height: 10),
 
-                    const Text(
-                      'Price Range',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 15,
+                  DropdownButtonFormField<String>(
+                    value: tempPriceRange,
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      filled: true,
+                      fillColor: const Color(0xFFF5F5F5),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
                       ),
                     ),
-
-                    const SizedBox(height: 10),
-
-                    DropdownButtonFormField<String>(
-                      value: tempPriceRange,
-                      isExpanded: true,
-                      decoration: InputDecoration(
-                        filled: true,
-                        fillColor: const Color(0xFFF5F5F5),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide.none,
-                        ),
-                      ),
-                      items: priceRanges.map((range) {
-                        return DropdownMenuItem<String>(
-                          value: range,
-                          child: Text(range),
-                        );
-                      }).toList(),
-                      onChanged: (value) {
-                        if (value != null) {
-                          setDialogState(() {
-                            tempPriceRange = value;
-                          });
-                        }
-                      },
-                    ),
-                  ],
-                ),
+                    items: priceRanges.map((range) {
+                      return DropdownMenuItem<String>(
+                        value: range,
+                        child: Text(range),
+                      );
+                    }).toList(),
+                    onChanged: (value) {
+                      if (value != null) {
+                        setDialogState(() {
+                          tempPriceRange = value;
+                        });
+                      }
+                    },
+                  ),
+                ],
               ),
               actions: [
                 TextButton(
@@ -258,12 +387,7 @@ class _HomePageState extends State<HomePage> {
                       tempPriceRange = 'All Prices';
                     });
                   },
-                  child: const Text(
-                    'Clear',
-                    style: TextStyle(
-                      color: Colors.grey,
-                    ),
-                  ),
+                  child: const Text('Clear'),
                 ),
 
                 ElevatedButton(
@@ -278,9 +402,6 @@ class _HomePageState extends State<HomePage> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.black,
                     foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
                   ),
                   child: const Text('Apply Filters'),
                 ),
@@ -292,59 +413,13 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // Check whether product matches selected price range
-  bool matchesPriceRange(num price) {
-    switch (selectedPriceRange) {
-      case 'Under ₹500':
-        return price < 500;
-
-      case '₹500 - ₹1,000':
-        return price >= 500 && price <= 1000;
-
-      case '₹1,000 - ₹2,000':
-        return price > 1000 && price <= 2000;
-
-      case 'Above ₹2,000':
-        return price > 2000;
-
-      default:
-        return true;
-    }
-  }
-
-  // Check whether product matches all selected filters
-  bool matchesFilters(Map<String, dynamic> product) {
-    final name =
-        product['name']?.toString().toLowerCase() ?? '';
-
-    final category =
-        product['category']?.toString() ?? '';
-
-    final price = num.tryParse(
-          product['price']?.toString() ?? '',
-        ) ??
-        0;
-
-    final matchesSearch = name.contains(searchQuery);
-
-    final matchesCategory =
-        selectedCategory == 'All Categories' ||
-        category.toLowerCase() ==
-            selectedCategory.toLowerCase();
-
-    final matchesPrice = matchesPriceRange(price);
-
-    return matchesSearch &&
-        matchesCategory &&
-        matchesPrice;
-  }
-
   // Clear all filters
   void clearAllFilters() {
     setState(() {
       searchQuery = '';
       selectedCategory = 'All Categories';
       selectedPriceRange = 'All Prices';
+      selectedSort = 'Recommended';
     });
   }
 
@@ -394,7 +469,6 @@ class _HomePageState extends State<HomePage> {
                       ],
                     ),
 
-                    // Notification button
                     Container(
                       width: 48,
                       height: 48,
@@ -425,14 +499,11 @@ class _HomePageState extends State<HomePage> {
 
                 const SizedBox(height: 5),
 
-                const Text(
-                  'Handpicked for you',
-                  style: TextStyle(fontSize: 16),
-                ),
+                const Text('Handpicked for you'),
 
                 const SizedBox(height: 25),
 
-                // Search bar and filter button
+                // Search and filter
                 Row(
                   children: [
                     Expanded(
@@ -465,23 +536,19 @@ class _HomePageState extends State<HomePage> {
                                 BorderRadius.circular(15),
                             borderSide: BorderSide.none,
                           ),
-                          contentPadding:
-                              const EdgeInsets.symmetric(
-                            vertical: 15,
-                          ),
                         ),
                       ),
                     ),
 
                     const SizedBox(width: 10),
 
-                    // Filter button
                     Container(
                       height: 52,
                       width: 52,
                       decoration: BoxDecoration(
                         color: Colors.black,
-                        borderRadius: BorderRadius.circular(15),
+                        borderRadius:
+                            BorderRadius.circular(15),
                       ),
                       child: IconButton(
                         onPressed: () async {
@@ -512,79 +579,396 @@ class _HomePageState extends State<HomePage> {
                           Icons.tune,
                           color: Colors.white,
                         ),
-                        tooltip: 'Filter Products',
                       ),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 12),
-
-                // Display selected filters
-                if (selectedCategory != 'All Categories' ||
-                    selectedPriceRange != 'All Prices')
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    crossAxisAlignment:
-                        WrapCrossAlignment.center,
-                    children: [
-                      if (selectedCategory !=
-                          'All Categories')
-                        Chip(
-                          label: Text(selectedCategory),
-                          deleteIcon:
-                              const Icon(Icons.close, size: 17),
-                          onDeleted: () {
-                            setState(() {
-                              selectedCategory =
-                                  'All Categories';
-                            });
-                          },
-                        ),
-
-                      if (selectedPriceRange != 'All Prices')
-                        Chip(
-                          label: Text(selectedPriceRange),
-                          deleteIcon:
-                              const Icon(Icons.close, size: 17),
-                          onDeleted: () {
-                            setState(() {
-                              selectedPriceRange = 'All Prices';
-                            });
-                          },
-                        ),
-
-                      TextButton(
-                        onPressed: clearAllFilters,
-                        child: const Text('Clear All'),
-                      ),
-                    ],
-                  ),
-
-                const SizedBox(height: 20),
-
-                Row(
-                  mainAxisAlignment:
-                      MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'Recommend for you',
-                      style: TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: clearAllFilters,
-                      child: const Text('See all'),
                     ),
                   ],
                 ),
 
                 const SizedBox(height: 15),
 
-                // Products from backend
+                // Recently viewed section
+                if (recentlyViewed.isNotEmpty) ...[
+                  Row(
+                    mainAxisAlignment:
+                        MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Recently Viewed',
+                        style: TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+
+                      TextButton(
+                        onPressed: () {
+                          setState(() {
+                            recentlyViewed.clear();
+                          });
+                        },
+                        child: const Text('Clear'),
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 10),
+
+                  SizedBox(
+                    height: 145,
+                    child: ListView.builder(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: recentlyViewed.length,
+                      itemBuilder: (context, index) {
+                        final product =
+                            recentlyViewed[index];
+
+                        final name =
+                            product['name']?.toString() ??
+                                'Product';
+
+                        final imageUrl =
+                            product['image_url']?.toString() ??
+                                '';
+
+                        final price = num.tryParse(
+                              product['price']?.toString() ??
+                                  '',
+                            ) ??
+                            0;
+
+                        return GestureDetector(
+                          onTap: () {
+                            openProductDetails(product);
+                          },
+                          child: Container(
+                            width: 105,
+                            margin:
+                                const EdgeInsets.only(right: 12),
+                            child: Column(
+                              crossAxisAlignment:
+                                  CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: ClipRRect(
+                                    borderRadius:
+                                        BorderRadius.circular(12),
+                                    child: imageUrl.isNotEmpty
+                                        ? Image.network(
+                                            imageUrl,
+                                            width: 105,
+                                            fit: BoxFit.cover,
+                                            errorBuilder:
+                                                (context, error, stack) {
+                                              return Container(
+                                                color: Colors.grey.shade200,
+                                                child: const Icon(
+                                                  Icons.image,
+                                                ),
+                                              );
+                                            },
+                                          )
+                                        : Container(
+                                            color: Colors.grey.shade200,
+                                            child: const Icon(
+                                              Icons.image,
+                                            ),
+                                          ),
+                                  ),
+                                ),
+
+                                const SizedBox(height: 5),
+
+                                Text(
+                                  name,
+                                  maxLines: 1,
+                                  overflow:
+                                      TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+
+                                Text(
+                                  '₹${price.toStringAsFixed(0)}',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+
+                  const SizedBox(height: 20),
+                ],
+
+                // Wishlist section
+                if (wishlistIds.isNotEmpty) ...[
+                  Row(
+                    mainAxisAlignment:
+                        MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'My Wishlist',
+                        style: TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+
+                      TextButton(
+                        onPressed: () {
+                          setState(() {
+                            wishlistIds.clear();
+                          });
+                        },
+                        child: const Text('Clear'),
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 10),
+
+                  FutureBuilder<List<dynamic>>(
+                    future: productsFuture,
+                    builder: (context, snapshot) {
+                      if (!snapshot.hasData) {
+                        return const SizedBox.shrink();
+                      }
+
+                      final wishlistProducts =
+                          snapshot.data!.where((product) {
+                        final id = int.tryParse(
+                              product['id'].toString(),
+                            ) ??
+                            0;
+
+                        return wishlistIds.contains(id);
+                      }).toList();
+
+                      return SizedBox(
+                        height: 145,
+                        child: ListView.builder(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: wishlistProducts.length,
+                          itemBuilder: (context, index) {
+                            final product =
+                                Map<String, dynamic>.from(
+                              wishlistProducts[index],
+                            );
+
+                            final imageUrl =
+                                product['image_url']
+                                        ?.toString() ??
+                                    '';
+
+                            final name =
+                                product['name']?.toString() ??
+                                    'Product';
+
+                            final price = num.tryParse(
+                                  product['price']?.toString() ??
+                                      '',
+                                ) ??
+                                0;
+
+                            return Container(
+                              width: 105,
+                              margin:
+                                  const EdgeInsets.only(right: 12),
+                              child: Column(
+                                crossAxisAlignment:
+                                    CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(
+                                    child: Stack(
+                                      children: [
+                                        Positioned.fill(
+                                          child: GestureDetector(
+                                            onTap: () {
+                                              openProductDetails(
+                                                product,
+                                              );
+                                            },
+                                            child: ClipRRect(
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
+                                              child: imageUrl.isNotEmpty
+                                                  ? Image.network(
+                                                      imageUrl,
+                                                      fit: BoxFit.cover,
+                                                      errorBuilder:
+                                                          (context, error, stack) {
+                                                        return Container(
+                                                          color: Colors.grey.shade200,
+                                                          child: const Icon(
+                                                            Icons.image,
+                                                          ),
+                                                        );
+                                                      },
+                                                    )
+                                                  : Container(
+                                                      color: Colors.grey.shade200,
+                                                      child: const Icon(
+                                                        Icons.image,
+                                                      ),
+                                                    ),
+                                            ),
+                                          ),
+                                        ),
+
+                                        Positioned(
+                                          right: 2,
+                                          top: 2,
+                                          child: GestureDetector(
+                                            onTap: () {
+                                              toggleWishlist(
+                                                int.parse(
+                                                  product['id'].toString(),
+                                                ),
+                                              );
+                                            },
+                                            child: const CircleAvatar(
+                                              radius: 15,
+                                              backgroundColor: Colors.white,
+                                              child: Icon(
+                                                Icons.favorite,
+                                                color: Colors.red,
+                                                size: 17,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+
+                                  const SizedBox(height: 5),
+
+                                  Text(
+                                    name,
+                                    maxLines: 1,
+                                    overflow:
+                                        TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+
+                                  Text(
+                                    '₹${price.toStringAsFixed(0)}',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                      );
+                    },
+                  ),
+
+                  const SizedBox(height: 20),
+                ],
+
+                // Product heading and sorting
+                Row(
+                  mainAxisAlignment:
+                      MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Recommend for you',
+                        style: TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+
+                    PopupMenuButton<String>(
+                      tooltip: 'Sort Products',
+                      icon: const Icon(Icons.sort),
+                      onSelected: (value) {
+                        setState(() {
+                          selectedSort = value;
+                        });
+                      },
+                      itemBuilder: (context) {
+                        return sortOptions.map((option) {
+                          return PopupMenuItem<String>(
+                            value: option,
+                            child: Row(
+                              children: [
+                                if (selectedSort == option)
+                                  const Icon(
+                                    Icons.check,
+                                    size: 18,
+                                    color: Colors.black,
+                                  ),
+
+                                const SizedBox(width: 8),
+
+                                Text(option),
+                              ],
+                            ),
+                          );
+                        }).toList();
+                      },
+                    ),
+
+                    // Filter button
+                    IconButton(
+                      onPressed: () async {
+                        final products = await productsFuture;
+
+                        if (!mounted) return;
+
+                        final categories = products
+                            .map((product) =>
+                                product['category']
+                                    ?.toString()
+                                    .trim() ??
+                                '')
+                            .where((category) =>
+                                category.isNotEmpty)
+                            .toSet()
+                            .toList();
+
+                        categories.sort();
+
+                        openFilterDialog([
+                          'All Categories',
+                          ...categories,
+                        ]);
+                      },
+                      icon: const Icon(Icons.filter_list),
+                    ),
+                  ],
+                ),
+
+                if (selectedSort != 'Recommended')
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      'Sorted by: $selectedSort',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Colors.grey,
+                      ),
+                    ),
+                  ),
+
+                const SizedBox(height: 10),
+
+                // Main product grid
                 FutureBuilder<List<dynamic>>(
                   future: productsFuture,
                   builder: (context, snapshot) {
@@ -617,18 +1001,16 @@ class _HomePageState extends State<HomePage> {
                       );
                     }
 
-                    final products = snapshot.data ?? [];
-
-                    // Apply search, category and price filters
-                    final filteredProducts =
-                        products.where((product) {
-                      final productData =
-                          Map<String, dynamic>.from(product);
-
-                      return matchesFilters(productData);
+                    final products = (snapshot.data ?? [])
+                        .where((product) {
+                      return matchesFilters(
+                        Map<String, dynamic>.from(product),
+                      );
                     }).toList();
 
-                    if (filteredProducts.isEmpty) {
+                    sortProducts(products);
+
+                    if (products.isEmpty) {
                       return Center(
                         child: Padding(
                           padding: const EdgeInsets.all(25),
@@ -639,15 +1021,13 @@ class _HomePageState extends State<HomePage> {
                                 size: 45,
                                 color: Colors.grey,
                               ),
+
                               const SizedBox(height: 10),
+
                               const Text(
                                 'No matching products found',
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w500,
-                                ),
                               ),
-                              const SizedBox(height: 8),
+
                               TextButton(
                                 onPressed: clearAllFilters,
                                 child: const Text(
@@ -661,7 +1041,7 @@ class _HomePageState extends State<HomePage> {
                     }
 
                     return GridView.builder(
-                      itemCount: filteredProducts.length,
+                      itemCount: products.length,
                       shrinkWrap: true,
                       physics:
                           const NeverScrollableScrollPhysics(),
@@ -674,32 +1054,32 @@ class _HomePageState extends State<HomePage> {
                       ),
                       itemBuilder: (context, index) {
                         final product =
-                            filteredProducts[index];
-
-                        final productData =
-                            Map<String, dynamic>.from(product);
+                            Map<String, dynamic>.from(
+                          products[index],
+                        );
 
                         final name =
-                            productData['name']?.toString() ??
+                            product['name']?.toString() ??
                                 'Product';
 
                         final price = num.tryParse(
-                              productData['price'].toString(),
+                              product['price']?.toString() ??
+                                  '',
                             ) ??
                             0;
 
                         final imageUrl =
-                            productData['image_url']?.toString() ??
+                            product['image_url']?.toString() ??
                                 '';
 
                         final productId = int.tryParse(
-                              productData['id'].toString(),
+                              product['id'].toString(),
                             ) ??
                             0;
 
                         return ProductCard(
                           key: ValueKey(productId),
-                          product: productData,
+                          product: product,
                           productId: productId,
                           name: name,
                           price:
@@ -707,9 +1087,15 @@ class _HomePageState extends State<HomePage> {
                           imageUrl: imageUrl,
                           fallbackImage:
                               getFallbackImage(name),
+                          isWishlisted:
+                              wishlistIds.contains(productId),
+
+                          onWishlistTap: () {
+                            toggleWishlist(productId);
+                          },
 
                           onTap: () {
-                            openProductDetails(productData);
+                            openProductDetails(product);
                           },
 
                           onQuantityChanged: (quantity) {
@@ -817,7 +1203,7 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
-// Product card with Add to Cart, quantity selector and Buy Now
+// Product card
 class ProductCard extends StatefulWidget {
   final Map<String, dynamic> product;
   final int productId;
@@ -826,6 +1212,8 @@ class ProductCard extends StatefulWidget {
   final String imageUrl;
   final String? fallbackImage;
 
+  final bool isWishlisted;
+  final VoidCallback onWishlistTap;
   final VoidCallback onTap;
 
   final Future<void> Function(int quantity) onQuantityChanged;
@@ -841,6 +1229,8 @@ class ProductCard extends StatefulWidget {
     required this.onTap,
     required this.onQuantityChanged,
     required this.onBuyNow,
+    required this.isWishlisted,
+    required this.onWishlistTap,
     this.fallbackImage,
   });
 
@@ -887,7 +1277,7 @@ class _ProductCardState extends State<ProductCard> {
     }
   }
 
-  // Buy Now function
+  // Buy Now
   Future<void> buyNow() async {
     if (isUpdating) return;
 
@@ -926,42 +1316,75 @@ class _ProductCardState extends State<ProductCard> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Product image
+        // Product image and wishlist heart
         Expanded(
-          child: GestureDetector(
-            onTap: widget.onTap,
-            child: Container(
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: Colors.grey.shade200,
-                borderRadius: BorderRadius.circular(15),
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(15),
-                child: widget.imageUrl.isNotEmpty
-                    ? Image.network(
-                        widget.imageUrl,
-                        fit: BoxFit.cover,
-                        loadingBuilder:
-                            (context, child, loadingProgress) {
-                          if (loadingProgress == null) {
-                            return child;
-                          }
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: GestureDetector(
+                  onTap: widget.onTap,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade200,
+                      borderRadius:
+                          BorderRadius.circular(15),
+                    ),
+                    child: ClipRRect(
+                      borderRadius:
+                          BorderRadius.circular(15),
+                      child: widget.imageUrl.isNotEmpty
+                          ? Image.network(
+                              widget.imageUrl,
+                              fit: BoxFit.cover,
+                              loadingBuilder:
+                                  (context, child, progress) {
+                                if (progress == null) {
+                                  return child;
+                                }
 
-                          return const Center(
-                            child: CircularProgressIndicator(
-                              color: Colors.black,
-                            ),
-                          );
-                        },
-                        errorBuilder:
-                            (context, error, stackTrace) {
-                          return buildFallbackImage();
-                        },
-                      )
-                    : buildFallbackImage(),
+                                return const Center(
+                                  child:
+                                      CircularProgressIndicator(
+                                    color: Colors.black,
+                                  ),
+                                );
+                              },
+                              errorBuilder:
+                                  (context, error, stack) {
+                                return buildFallbackImage();
+                              },
+                            )
+                          : buildFallbackImage(),
+                    ),
+                  ),
+                ),
               ),
-            ),
+
+              Positioned(
+                top: 8,
+                right: 8,
+                child: GestureDetector(
+                  onTap: widget.onWishlistTap,
+                  child: Container(
+                    height: 36,
+                    width: 36,
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      widget.isWishlisted
+                          ? Icons.favorite
+                          : Icons.favorite_border,
+                      color: widget.isWishlisted
+                          ? Colors.red
+                          : Colors.black,
+                      size: 21,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
 
@@ -983,7 +1406,6 @@ class _ProductCardState extends State<ProductCard> {
 
         const SizedBox(height: 5),
 
-        // Product price
         Text(
           widget.price,
           style: const TextStyle(
@@ -1021,10 +1443,7 @@ class _ProductCardState extends State<ProductCard> {
                             strokeWidth: 2,
                           ),
                         )
-                      : const Text(
-                          'Add to Cart',
-                          style: TextStyle(fontSize: 14),
-                        ),
+                      : const Text('Add to Cart'),
                 )
               : Container(
                   decoration: BoxDecoration(
@@ -1129,7 +1548,7 @@ class _ProductCardState extends State<ProductCard> {
     );
   }
 
- 
+  // Show local image if URL is unavailable
   Widget buildFallbackImage() {
     if (widget.fallbackImage != null) {
       return Image.asset(
@@ -1144,7 +1563,7 @@ class _ProductCardState extends State<ProductCard> {
     return buildPlaceholder();
   }
 
- 
+  // Show placeholder if image is unavailable
   Widget buildPlaceholder() {
     return const Center(
       child: Icon(
@@ -1155,7 +1574,3 @@ class _ProductCardState extends State<ProductCard> {
     );
   }
 }
-
-
-
-
