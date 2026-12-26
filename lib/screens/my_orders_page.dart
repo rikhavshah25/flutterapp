@@ -1,7 +1,7 @@
-
 import 'package:material_ui/material_ui.dart';
 
 import '../services/cart_service.dart';
+import 'order_tracking_page.dart';
 
 class MyOrdersPage extends StatefulWidget {
   const MyOrdersPage({super.key});
@@ -21,6 +21,14 @@ class _MyOrdersPageState extends State<MyOrdersPage> {
 
   void loadOrders() {
     ordersFuture = CartService().getMyOrders();
+  }
+
+  Future<void> refreshOrders() async {
+    setState(() {
+      loadOrders();
+    });
+
+    await ordersFuture;
   }
 
   String formatDate(dynamic dateValue) {
@@ -45,8 +53,27 @@ class _MyOrdersPageState extends State<MyOrdersPage> {
         return Colors.red;
       case 'shipped':
         return Colors.blue;
+      case 'out for delivery':
+        return Colors.teal;
       default:
         return Colors.orange;
+    }
+  }
+
+  Future<void> openTracking(int orderId) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => OrderTrackingPage(
+          orderId: orderId,
+        ),
+      ),
+    );
+
+    if (mounted) {
+      setState(() {
+        loadOrders();
+      });
     }
   }
 
@@ -66,11 +93,11 @@ class _MyOrdersPageState extends State<MyOrdersPage> {
         foregroundColor: Colors.black,
         elevation: 0,
       ),
-
       body: FutureBuilder<List<dynamic>>(
         future: ordersFuture,
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
+          if (snapshot.connectionState ==
+              ConnectionState.waiting) {
             return const Center(
               child: CircularProgressIndicator(
                 color: Colors.black,
@@ -127,20 +154,18 @@ class _MyOrdersPageState extends State<MyOrdersPage> {
 
           return RefreshIndicator(
             color: Colors.black,
-            onRefresh: () async {
-              setState(() {
-                loadOrders();
-              });
-
-              await ordersFuture;
-            },
+            onRefresh: refreshOrders,
             child: ListView.builder(
               padding: const EdgeInsets.all(16),
               itemCount: orders.length,
               itemBuilder: (context, index) {
                 final order = orders[index];
 
-                final orderId = order['id']?.toString() ?? '-';
+                final orderId =
+                    order['id']?.toString() ?? '-';
+
+                final parsedOrderId =
+                    int.tryParse(orderId);
 
                 final status =
                     order['status']?.toString() ?? 'Pending';
@@ -200,9 +225,7 @@ class _MyOrdersPageState extends State<MyOrdersPage> {
                           ),
                         ],
                       ),
-
                       const SizedBox(height: 8),
-
                       Text(
                         'Order Date: $date',
                         style: const TextStyle(
@@ -210,14 +233,13 @@ class _MyOrdersPageState extends State<MyOrdersPage> {
                           fontSize: 13,
                         ),
                       ),
-
                       const Divider(height: 25),
-
                       ...orderItems.map((item) {
                         final product = item['products'];
 
                         final productName =
-                            product?['name']?.toString() ?? 'Product';
+                            product?['name']?.toString() ??
+                                'Product';
 
                         final quantity =
                             int.tryParse(
@@ -276,9 +298,7 @@ class _MyOrdersPageState extends State<MyOrdersPage> {
                           ),
                         );
                       }),
-
                       const Divider(height: 20),
-
                       Row(
                         mainAxisAlignment:
                             MainAxisAlignment.spaceBetween,
@@ -297,6 +317,28 @@ class _MyOrdersPageState extends State<MyOrdersPage> {
                             ),
                           ),
                         ],
+                      ),
+                      const SizedBox(height: 15),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: parsedOrderId == null
+                              ? null
+                              : () => openTracking(parsedOrderId),
+                          icon: const Icon(
+                            Icons.local_shipping_outlined,
+                          ),
+                          label: const Text('Track Order'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.black,
+                            side: const BorderSide(
+                              color: Colors.black,
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 12,
+                            ),
+                          ),
+                        ),
                       ),
                     ],
                   ),

@@ -1,6 +1,5 @@
 
 import 'dart:convert';
-
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -8,19 +7,47 @@ class CartService {
   static const String baseUrl =
       'https://flutterapp-pmkd.onrender.com';
 
-  String? get accessToken {
-    return Supabase.instance.client.auth.currentSession?.accessToken;
+  String get token {
+    final session = Supabase.instance.client.auth.currentSession;
+
+    if (session == null) {
+      throw Exception('Please login again.');
+    }
+
+    return session.accessToken;
   }
 
-  Map<String, String> get headers {
-    return {
-      'Content-Type': 'application/json',
-      'Authorization': 'Bearer ${accessToken ?? ''}',
-    };
+  Map<String, String> get headers => {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+      };
+
+  dynamic decodeResponse(http.Response response) {
+    dynamic body;
+
+    try {
+      body = response.body.isNotEmpty
+          ? jsonDecode(response.body)
+          : null;
+    } catch (_) {
+      body = response.body;
+    }
+
+    if (response.statusCode >= 200 &&
+        response.statusCode < 300) {
+      return body;
+    }
+
+    final message = body is Map
+        ? body['detail']?.toString() ?? 'Request failed'
+        : 'Request failed';
+
+    throw Exception(message);
   }
 
-  // Add product with selected size
-  Future<Map<String, dynamic>> addToCart(
+  // ADD TO CART
+
+  Future<void> addToCart(
     int productId, {
     int quantity = 1,
     String selectedSize = 'M',
@@ -35,34 +62,25 @@ class CartService {
       }),
     );
 
-    if (response.statusCode == 200) {
-      return jsonDecode(response.body);
-    }
-
-    throw Exception(
-      'Failed to add product to cart: ${response.body}',
-    );
+    decodeResponse(response);
   }
 
-  // Get cart items
+  // GET CART ITEMS
+
   Future<List<dynamic>> getCart() async {
     final response = await http.get(
       Uri.parse('$baseUrl/cart'),
       headers: headers,
     );
 
-    if (response.statusCode == 200) {
-      final data = jsonDecode(response.body);
-      return data['cart'] ?? [];
-    }
-
-    throw Exception(
-      'Failed to load cart: ${response.body}',
+    return List<dynamic>.from(
+      decodeResponse(response),
     );
   }
 
-  // Remove a particular product and size
-  Future<Map<String, dynamic>> removeFromCart(
+  // REMOVE FROM CART
+
+  Future<void> removeFromCart(
     int productId, {
     String selectedSize = 'M',
   }) async {
@@ -77,45 +95,37 @@ class CartService {
       headers: headers,
     );
 
-    if (response.statusCode == 200) {
-      return jsonDecode(response.body);
-    }
-
-    throw Exception(
-      'Failed to remove product: ${response.body}',
-    );
+    decodeResponse(response);
   }
 
-  // Checkout and place order
-  Future<Map<String, dynamic>> checkout() async {
+  // CHECKOUT
+
+  Future<Map<String, dynamic>> checkout({
+    required int addressId,
+  }) async {
     final response = await http.post(
       Uri.parse('$baseUrl/checkout'),
       headers: headers,
+      body: jsonEncode({
+        'address_id': addressId,
+      }),
     );
 
-    if (response.statusCode == 200) {
-      return jsonDecode(response.body);
-    }
-
-    throw Exception(
-      'Checkout failed: ${response.body}',
+    return Map<String, dynamic>.from(
+      decodeResponse(response),
     );
   }
 
-  // Get previous orders
+  // GET MY ORDERS
+
   Future<List<dynamic>> getMyOrders() async {
     final response = await http.get(
       Uri.parse('$baseUrl/orders'),
       headers: headers,
     );
 
-    if (response.statusCode == 200) {
-      final data = jsonDecode(response.body);
-      return data['orders'] ?? [];
-    }
-
-    throw Exception(
-      'Failed to load orders: ${response.body}',
+    return List<dynamic>.from(
+      decodeResponse(response),
     );
   }
 }

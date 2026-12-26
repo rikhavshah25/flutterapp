@@ -1,7 +1,13 @@
-
 import 'package:material_ui/material_ui.dart';
 
+
+
+
+
+
+
 import '../services/cart_service.dart';
+import 'address_list_page.dart';
 
 class CartPage extends StatefulWidget {
   const CartPage({super.key});
@@ -25,7 +31,14 @@ class _CartPageState extends State<CartPage> {
     cartFuture = CartService().getCart();
   }
 
-  // Remove a particular product and size
+  Future<void> refreshCart() async {
+    setState(() {
+      loadCart();
+    });
+
+    await cartFuture;
+  }
+
   Future<void> removeItem(
     int productId,
     String selectedSize,
@@ -58,15 +71,41 @@ class _CartPageState extends State<CartPage> {
     }
   }
 
-  // Place order
+  // Select delivery address and place order.
   Future<void> placeOrder() async {
+    final selectedAddress =
+        await Navigator.push<Map<String, dynamic>>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const AddressListPage(
+          selectMode: true,
+        ),
+      ),
+    );
+
+    if (!mounted || selectedAddress == null) return;
+
+    final addressId = int.tryParse(
+      selectedAddress['id'].toString(),
+    );
+
+    if (addressId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please select a valid address.'),
+        ),
+      );
+      return;
+    }
+
     final shouldPlaceOrder = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
           title: const Text('Confirm Order'),
           content: const Text(
-            'Are you sure you want to place this order?',
+            'Are you sure you want to place this order '
+            'with the selected delivery address?',
           ),
           actions: [
             TextButton(
@@ -90,14 +129,16 @@ class _CartPageState extends State<CartPage> {
       },
     );
 
-    if (shouldPlaceOrder != true) return;
+    if (!mounted || shouldPlaceOrder != true) return;
 
     setState(() {
       isCheckingOut = true;
     });
 
     try {
-      final response = await CartService().checkout();
+      final response = await CartService().checkout(
+        addressId: addressId,
+      );
 
       if (!mounted) return;
 
@@ -105,10 +146,19 @@ class _CartPageState extends State<CartPage> {
         loadCart();
       });
 
+      
+final dynamic orderData = response['order'];
+
+final dynamic orderId = response['order_id'] ??
+    (orderData is Map ? orderData['id'] : null);
+
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Order #${response['order_id']} placed successfully!',
+            orderId != null
+                ? 'Order #$orderId placed successfully!'
+                : 'Your order was placed successfully!',
           ),
           backgroundColor: Colors.green,
         ),
@@ -199,11 +249,11 @@ class _CartPageState extends State<CartPage> {
         foregroundColor: Colors.black,
         elevation: 0,
       ),
-
       body: FutureBuilder<List<dynamic>>(
         future: cartFuture,
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
+          if (snapshot.connectionState ==
+              ConnectionState.waiting) {
             return const Center(
               child: CircularProgressIndicator(
                 color: Colors.black,
@@ -277,120 +327,119 @@ class _CartPageState extends State<CartPage> {
           return Column(
             children: [
               Expanded(
-                child: ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: items.length,
-                  itemBuilder: (context, index) {
-                    final item = items[index];
-                    final product = item['products'];
+                child: RefreshIndicator(
+                  color: Colors.black,
+                  onRefresh: refreshCart,
+                  child: ListView.builder(
+                    padding: const EdgeInsets.all(16),
+                    itemCount: items.length,
+                    itemBuilder: (context, index) {
+                      final item = items[index];
+                      final product = item['products'];
 
-                    if (product == null) {
-                      return const SizedBox.shrink();
-                    }
+                      if (product == null) {
+                        return const SizedBox.shrink();
+                      }
 
-                    final productId =
-                        int.tryParse(item['product_id'].toString()) ?? 0;
+                      final productId =
+                          int.tryParse(
+                            item['product_id'].toString(),
+                          ) ??
+                          0;
 
-                    final name =
-                        product['name']?.toString() ?? 'Product';
+                      final name =
+                          product['name']?.toString() ?? 'Product';
 
-                    final imageUrl =
-                        product['image_url']?.toString() ?? '';
+                      final imageUrl =
+                          product['image_url']?.toString() ?? '';
 
-                    final price =
-                        num.tryParse(product['price'].toString()) ?? 0;
+                      final price =
+                          num.tryParse(product['price'].toString()) ??
+                              0;
 
-                    final quantity =
-                        int.tryParse(item['quantity'].toString()) ?? 1;
+                      final quantity =
+                          int.tryParse(item['quantity'].toString()) ??
+                              1;
 
-                    final selectedSize =
-                        item['selected_size']?.toString() ?? 'M';
+                      final selectedSize =
+                          item['selected_size']?.toString() ?? 'M';
 
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 15),
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF7F7F7),
-                        borderRadius: BorderRadius.circular(15),
-                      ),
-                      child: Row(
-                        children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child: imageUrl.isNotEmpty
-                                ? Image.network(
-                                    imageUrl,
-                                    width: 95,
-                                    height: 110,
-                                    fit: BoxFit.cover,
-                                    errorBuilder:
-                                        (context, error, stackTrace) {
-                                      return buildFallbackImage(name);
-                                    },
-                                  )
-                                : buildFallbackImage(name),
-                          ),
-
-                          const SizedBox(width: 14),
-
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment:
-                                  CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  name,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-
-                                const SizedBox(height: 8),
-
-                                Text(
-                                  '₹${price.toStringAsFixed(0)}',
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-
-                                const SizedBox(height: 5),
-
-                                Text('Size: $selectedSize'),
-                                Text('Quantity: $quantity'),
-
-                                const SizedBox(height: 4),
-
-                                Text(
-                                  'Subtotal: ₹${(price * quantity).toStringAsFixed(0)}',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 15),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF7F7F7),
+                          borderRadius: BorderRadius.circular(15),
+                        ),
+                        child: Row(
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: imageUrl.isNotEmpty
+                                  ? Image.network(
+                                      imageUrl,
+                                      width: 95,
+                                      height: 110,
+                                      fit: BoxFit.cover,
+                                      errorBuilder:
+                                          (context, error, stackTrace) {
+                                        return buildFallbackImage(name);
+                                      },
+                                    )
+                                  : buildFallbackImage(name),
                             ),
-                          ),
-
-                          IconButton(
-                            onPressed: () {
-                              removeItem(productId, selectedSize);
-                            },
-                            icon: const Icon(
-                              Icons.delete_outline,
-                              color: Colors.red,
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment:
+                                    CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    name,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    '₹${price.toStringAsFixed(0)}',
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 5),
+                                  Text('Size: $selectedSize'),
+                                  Text('Quantity: $quantity'),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Subtotal: ₹${(price * quantity).toStringAsFixed(0)}',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
+                            IconButton(
+                              onPressed: () {
+                                removeItem(productId, selectedSize);
+                              },
+                              icon: const Icon(
+                                Icons.delete_outline,
+                                color: Colors.red,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
                 ),
               ),
-
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
@@ -422,9 +471,7 @@ class _CartPageState extends State<CartPage> {
                         ),
                       ],
                     ),
-
                     const SizedBox(height: 15),
-
                     SizedBox(
                       width: double.infinity,
                       height: 52,
@@ -465,10 +512,6 @@ class _CartPageState extends State<CartPage> {
     );
   }
 }
-
-
-
-
 
 
 

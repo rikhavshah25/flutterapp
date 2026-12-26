@@ -1,4 +1,3 @@
-
 import 'dart:ui';
 
 import 'package:material_ui/material_ui.dart';
@@ -6,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/product_service.dart';
 import '../services/cart_service.dart';
+import '../services/customer_service.dart';
 
 import 'cart_page.dart';
 import 'profile_page.dart';
@@ -55,6 +55,7 @@ class _HomePageState extends State<HomePage> {
     super.initState();
     loadUserName();
     productsFuture = ProductService().getProducts();
+    loadWishlist();
   }
 
   // Get logged-in user's name
@@ -119,26 +120,109 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // Add or remove product from wishlist
-  void toggleWishlist(int productId) {
+  // Load saved wishlist items from the backend
+  Future<void> loadWishlist() async {
+    try {
+      final items = await CustomerService().getWishlist();
+
+      final ids = items
+          .map((item) => int.tryParse(item['product_id'].toString()))
+          .whereType<int>()
+          .toSet();
+
+      if (!mounted) return;
+
+      setState(() {
+        wishlistIds
+          ..clear()
+          ..addAll(ids);
+      });
+    } catch (error) {
+      debugPrint('Could not load wishlist: $error');
+    }
+  }
+
+  // Add or remove product from the saved wishlist
+  Future<void> toggleWishlist(int productId) async {
+    final wasSaved = wishlistIds.contains(productId);
+
     setState(() {
-      if (wishlistIds.contains(productId)) {
+      if (wasSaved) {
         wishlistIds.remove(productId);
       } else {
         wishlistIds.add(productId);
       }
     });
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          wishlistIds.contains(productId)
-              ? 'Added to Wishlist'
-              : 'Removed from Wishlist',
+    try {
+      if (wasSaved) {
+        await CustomerService().removeFromWishlist(productId);
+      } else {
+        await CustomerService().addToWishlist(productId);
+      }
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            wasSaved
+                ? 'Removed from Wishlist'
+                : 'Added to Wishlist',
+          ),
+          duration: const Duration(seconds: 1),
         ),
-        duration: const Duration(seconds: 1),
-      ),
-    );
+      );
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        if (wasSaved) {
+          wishlistIds.add(productId);
+        } else {
+          wishlistIds.remove(productId);
+        }
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not update wishlist: $error'),
+        ),
+      );
+    }
+  }
+
+  // Remove all saved products from the wishlist
+  Future<void> clearWishlist() async {
+    final ids = wishlistIds.toList();
+
+    setState(() {
+      wishlistIds.clear();
+    });
+
+    try {
+      for (final id in ids) {
+        await CustomerService().removeFromWishlist(id);
+      }
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Wishlist cleared'),
+        ),
+      );
+    } catch (error) {
+      await loadWishlist();
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not clear wishlist: $error'),
+        ),
+      );
+    }
   }
 
   // Reload products
@@ -312,9 +396,7 @@ class _HomePageState extends State<HomePage> {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-
                   const SizedBox(height: 10),
-
                   DropdownButtonFormField<String>(
                     value: tempCategory,
                     isExpanded: true,
@@ -340,18 +422,14 @@ class _HomePageState extends State<HomePage> {
                       }
                     },
                   ),
-
                   const SizedBox(height: 20),
-
                   const Text(
                     'Price Range',
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-
                   const SizedBox(height: 10),
-
                   DropdownButtonFormField<String>(
                     value: tempPriceRange,
                     isExpanded: true,
@@ -389,7 +467,6 @@ class _HomePageState extends State<HomePage> {
                   },
                   child: const Text('Clear'),
                 ),
-
                 ElevatedButton(
                   onPressed: () {
                     setState(() {
@@ -449,9 +526,7 @@ class _HomePageState extends State<HomePage> {
                                 AssetImage('assets/person.jpg'),
                           ),
                         ),
-
                         const SizedBox(width: 12),
-
                         Column(
                           crossAxisAlignment:
                               CrossAxisAlignment.start,
@@ -468,7 +543,6 @@ class _HomePageState extends State<HomePage> {
                         ),
                       ],
                     ),
-
                     Container(
                       width: 48,
                       height: 48,
@@ -486,9 +560,7 @@ class _HomePageState extends State<HomePage> {
                     ),
                   ],
                 ),
-
                 const SizedBox(height: 30),
-
                 const Text(
                   'Tailored Trends',
                   style: TextStyle(
@@ -496,11 +568,8 @@ class _HomePageState extends State<HomePage> {
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-
                 const SizedBox(height: 5),
-
                 const Text('Handpicked for you'),
-
                 const SizedBox(height: 25),
 
                 // Search and filter
@@ -510,14 +579,12 @@ class _HomePageState extends State<HomePage> {
                       child: TextField(
                         onChanged: (value) {
                           setState(() {
-                            searchQuery =
-                                value.toLowerCase().trim();
+                            searchQuery = value.toLowerCase().trim();
                           });
                         },
                         decoration: InputDecoration(
                           hintText: 'Search products...',
-                          prefixIcon:
-                              const Icon(Icons.search),
+                          prefixIcon: const Icon(Icons.search),
                           suffixIcon: searchQuery.isNotEmpty
                               ? IconButton(
                                   onPressed: () {
@@ -529,31 +596,25 @@ class _HomePageState extends State<HomePage> {
                                 )
                               : null,
                           filled: true,
-                          fillColor:
-                              const Color(0xFFF5F5F5),
+                          fillColor: const Color(0xFFF5F5F5),
                           border: OutlineInputBorder(
-                            borderRadius:
-                                BorderRadius.circular(15),
+                            borderRadius: BorderRadius.circular(15),
                             borderSide: BorderSide.none,
                           ),
                         ),
                       ),
                     ),
-
                     const SizedBox(width: 10),
-
                     Container(
                       height: 52,
                       width: 52,
                       decoration: BoxDecoration(
                         color: Colors.black,
-                        borderRadius:
-                            BorderRadius.circular(15),
+                        borderRadius: BorderRadius.circular(15),
                       ),
                       child: IconButton(
                         onPressed: () async {
-                          final products =
-                              await productsFuture;
+                          final products = await productsFuture;
 
                           if (!mounted) return;
 
@@ -583,7 +644,6 @@ class _HomePageState extends State<HomePage> {
                     ),
                   ],
                 ),
-
                 const SizedBox(height: 15),
 
                 // Recently viewed section
@@ -599,7 +659,6 @@ class _HomePageState extends State<HomePage> {
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-
                       TextButton(
                         onPressed: () {
                           setState(() {
@@ -610,29 +669,23 @@ class _HomePageState extends State<HomePage> {
                       ),
                     ],
                   ),
-
                   const SizedBox(height: 10),
-
                   SizedBox(
                     height: 145,
                     child: ListView.builder(
                       scrollDirection: Axis.horizontal,
                       itemCount: recentlyViewed.length,
                       itemBuilder: (context, index) {
-                        final product =
-                            recentlyViewed[index];
+                        final product = recentlyViewed[index];
 
                         final name =
-                            product['name']?.toString() ??
-                                'Product';
+                            product['name']?.toString() ?? 'Product';
 
                         final imageUrl =
-                            product['image_url']?.toString() ??
-                                '';
+                            product['image_url']?.toString() ?? '';
 
                         final price = num.tryParse(
-                              product['price']?.toString() ??
-                                  '',
+                              product['price']?.toString() ?? '',
                             ) ??
                             0;
 
@@ -642,8 +695,7 @@ class _HomePageState extends State<HomePage> {
                           },
                           child: Container(
                             width: 105,
-                            margin:
-                                const EdgeInsets.only(right: 12),
+                            margin: const EdgeInsets.only(right: 12),
                             child: Column(
                               crossAxisAlignment:
                                   CrossAxisAlignment.start,
@@ -675,25 +727,19 @@ class _HomePageState extends State<HomePage> {
                                           ),
                                   ),
                                 ),
-
                                 const SizedBox(height: 5),
-
                                 Text(
                                   name,
                                   maxLines: 1,
-                                  overflow:
-                                      TextOverflow.ellipsis,
+                                  overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
-
                                 Text(
                                   '₹${price.toStringAsFixed(0)}',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                  ),
+                                  style: const TextStyle(fontSize: 12),
                                 ),
                               ],
                             ),
@@ -702,7 +748,6 @@ class _HomePageState extends State<HomePage> {
                       },
                     ),
                   ),
-
                   const SizedBox(height: 20),
                 ],
 
@@ -719,20 +764,13 @@ class _HomePageState extends State<HomePage> {
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-
                       TextButton(
-                        onPressed: () {
-                          setState(() {
-                            wishlistIds.clear();
-                          });
-                        },
+                        onPressed: clearWishlist,
                         child: const Text('Clear'),
                       ),
                     ],
                   ),
-
                   const SizedBox(height: 10),
-
                   FutureBuilder<List<dynamic>>(
                     future: productsFuture,
                     builder: (context, snapshot) {
@@ -762,24 +800,19 @@ class _HomePageState extends State<HomePage> {
                             );
 
                             final imageUrl =
-                                product['image_url']
-                                        ?.toString() ??
-                                    '';
+                                product['image_url']?.toString() ?? '';
 
                             final name =
-                                product['name']?.toString() ??
-                                    'Product';
+                                product['name']?.toString() ?? 'Product';
 
                             final price = num.tryParse(
-                                  product['price']?.toString() ??
-                                      '',
+                                  product['price']?.toString() ?? '',
                                 ) ??
                                 0;
 
                             return Container(
                               width: 105,
-                              margin:
-                                  const EdgeInsets.only(right: 12),
+                              margin: const EdgeInsets.only(right: 12),
                               child: Column(
                                 crossAxisAlignment:
                                     CrossAxisAlignment.start,
@@ -790,9 +823,7 @@ class _HomePageState extends State<HomePage> {
                                         Positioned.fill(
                                           child: GestureDetector(
                                             onTap: () {
-                                              openProductDetails(
-                                                product,
-                                              );
+                                              openProductDetails(product);
                                             },
                                             child: ClipRRect(
                                               borderRadius:
@@ -820,7 +851,6 @@ class _HomePageState extends State<HomePage> {
                                             ),
                                           ),
                                         ),
-
                                         Positioned(
                                           right: 2,
                                           top: 2,
@@ -846,25 +876,19 @@ class _HomePageState extends State<HomePage> {
                                       ],
                                     ),
                                   ),
-
                                   const SizedBox(height: 5),
-
                                   Text(
                                     name,
                                     maxLines: 1,
-                                    overflow:
-                                        TextOverflow.ellipsis,
+                                    overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
-
                                   Text(
                                     '₹${price.toStringAsFixed(0)}',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                    ),
+                                    style: const TextStyle(fontSize: 12),
                                   ),
                                 ],
                               ),
@@ -874,14 +898,12 @@ class _HomePageState extends State<HomePage> {
                       );
                     },
                   ),
-
                   const SizedBox(height: 20),
                 ],
 
                 // Product heading and sorting
                 Row(
-                  mainAxisAlignment:
-                      MainAxisAlignment.spaceBetween,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     const Expanded(
                       child: Text(
@@ -892,7 +914,6 @@ class _HomePageState extends State<HomePage> {
                         ),
                       ),
                     ),
-
                     PopupMenuButton<String>(
                       tooltip: 'Sort Products',
                       icon: const Icon(Icons.sort),
@@ -913,9 +934,7 @@ class _HomePageState extends State<HomePage> {
                                     size: 18,
                                     color: Colors.black,
                                   ),
-
                                 const SizedBox(width: 8),
-
                                 Text(option),
                               ],
                             ),
@@ -923,8 +942,6 @@ class _HomePageState extends State<HomePage> {
                         }).toList();
                       },
                     ),
-
-                    // Filter button
                     IconButton(
                       onPressed: () async {
                         final products = await productsFuture;
@@ -988,9 +1005,7 @@ class _HomePageState extends State<HomePage> {
                       return Center(
                         child: Column(
                           children: [
-                            const Text(
-                              'Could not load products.',
-                            ),
+                            const Text('Could not load products.'),
                             const SizedBox(height: 10),
                             ElevatedButton(
                               onPressed: reloadProducts,
@@ -1021,18 +1036,13 @@ class _HomePageState extends State<HomePage> {
                                 size: 45,
                                 color: Colors.grey,
                               ),
-
                               const SizedBox(height: 10),
-
                               const Text(
                                 'No matching products found',
                               ),
-
                               TextButton(
                                 onPressed: clearAllFilters,
-                                child: const Text(
-                                  'Clear Filters',
-                                ),
+                                child: const Text('Clear Filters'),
                               ),
                             ],
                           ),
@@ -1054,23 +1064,18 @@ class _HomePageState extends State<HomePage> {
                       ),
                       itemBuilder: (context, index) {
                         final product =
-                            Map<String, dynamic>.from(
-                          products[index],
-                        );
+                            Map<String, dynamic>.from(products[index]);
 
                         final name =
-                            product['name']?.toString() ??
-                                'Product';
+                            product['name']?.toString() ?? 'Product';
 
                         final price = num.tryParse(
-                              product['price']?.toString() ??
-                                  '',
+                              product['price']?.toString() ?? '',
                             ) ??
                             0;
 
                         final imageUrl =
-                            product['image_url']?.toString() ??
-                                '';
+                            product['image_url']?.toString() ?? '';
 
                         final productId = int.tryParse(
                               product['id'].toString(),
@@ -1082,29 +1087,22 @@ class _HomePageState extends State<HomePage> {
                           product: product,
                           productId: productId,
                           name: name,
-                          price:
-                              '₹${price.toStringAsFixed(0)}',
+                          price: '₹${price.toStringAsFixed(0)}',
                           imageUrl: imageUrl,
-                          fallbackImage:
-                              getFallbackImage(name),
-                          isWishlisted:
-                              wishlistIds.contains(productId),
-
+                          fallbackImage: getFallbackImage(name),
+                          isWishlisted: wishlistIds.contains(productId),
                           onWishlistTap: () {
                             toggleWishlist(productId);
                           },
-
                           onTap: () {
                             openProductDetails(product);
                           },
-
                           onQuantityChanged: (quantity) {
                             return updateProductQuantity(
                               productId,
                               quantity,
                             );
                           },
-
                           onBuyNow: (quantity) {
                             return buyNowProduct(
                               productId,
@@ -1133,26 +1131,22 @@ class _HomePageState extends State<HomePage> {
             sigmaY: 15,
           ),
           child: Container(
-            padding:
-                const EdgeInsets.symmetric(vertical: 12),
+            padding: const EdgeInsets.symmetric(vertical: 12),
             decoration: BoxDecoration(
               color: Colors.white.withValues(alpha: 0.75),
               border: Border(
                 top: BorderSide(
-                  color:
-                      Colors.grey.withValues(alpha: 0.2),
+                  color: Colors.grey.withValues(alpha: 0.2),
                 ),
               ),
             ),
             child: Row(
-              mainAxisAlignment:
-                  MainAxisAlignment.spaceAround,
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
                 const Icon(
                   Icons.home_outlined,
                   size: 27,
                 ),
-
                 IconButton(
                   onPressed: openCart,
                   icon: const Icon(
@@ -1160,12 +1154,10 @@ class _HomePageState extends State<HomePage> {
                     size: 27,
                   ),
                 ),
-
                 const Icon(
                   Icons.male_outlined,
                   size: 27,
                 ),
-
                 const Icon(
                   Icons.female_outlined,
                   size: 27,
@@ -1202,6 +1194,7 @@ class _HomePageState extends State<HomePage> {
     return null;
   }
 }
+
 
 // Product card
 class ProductCard extends StatefulWidget {
@@ -1326,12 +1319,10 @@ class _ProductCardState extends State<ProductCard> {
                   child: Container(
                     decoration: BoxDecoration(
                       color: Colors.grey.shade200,
-                      borderRadius:
-                          BorderRadius.circular(15),
+                      borderRadius: BorderRadius.circular(15),
                     ),
                     child: ClipRRect(
-                      borderRadius:
-                          BorderRadius.circular(15),
+                      borderRadius: BorderRadius.circular(15),
                       child: widget.imageUrl.isNotEmpty
                           ? Image.network(
                               widget.imageUrl,
@@ -1343,8 +1334,7 @@ class _ProductCardState extends State<ProductCard> {
                                 }
 
                                 return const Center(
-                                  child:
-                                      CircularProgressIndicator(
+                                  child: CircularProgressIndicator(
                                     color: Colors.black,
                                   ),
                                 );
@@ -1359,7 +1349,6 @@ class _ProductCardState extends State<ProductCard> {
                   ),
                 ),
               ),
-
               Positioned(
                 top: 8,
                 right: 8,
@@ -1430,8 +1419,7 @@ class _ProductCardState extends State<ProductCard> {
                     foregroundColor: Colors.white,
                     padding: EdgeInsets.zero,
                     shape: RoundedRectangleBorder(
-                      borderRadius:
-                          BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(10),
                     ),
                   ),
                   child: isUpdating
@@ -1448,12 +1436,10 @@ class _ProductCardState extends State<ProductCard> {
               : Container(
                   decoration: BoxDecoration(
                     color: Colors.black,
-                    borderRadius:
-                        BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(10),
                   ),
                   child: Row(
-                    mainAxisAlignment:
-                        MainAxisAlignment.spaceAround,
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
                     children: [
                       IconButton(
                         onPressed: isUpdating
@@ -1470,7 +1456,6 @@ class _ProductCardState extends State<ProductCard> {
                           minHeight: 35,
                         ),
                       ),
-
                       isUpdating
                           ? const SizedBox(
                               height: 16,
@@ -1488,7 +1473,6 @@ class _ProductCardState extends State<ProductCard> {
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
-
                       IconButton(
                         onPressed: isUpdating
                             ? null
@@ -1522,8 +1506,7 @@ class _ProductCardState extends State<ProductCard> {
               side: const BorderSide(color: Colors.black),
               padding: EdgeInsets.zero,
               shape: RoundedRectangleBorder(
-                borderRadius:
-                    BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(10),
               ),
             ),
             child: isUpdating
@@ -1574,10 +1557,6 @@ class _ProductCardState extends State<ProductCard> {
     );
   }
 }
-
-
-
-
 
 
 
