@@ -52,6 +52,16 @@ The application uses Flutter for the frontend, FastAPI for the backend, and Supa
 - Access profile information.
 - Secure logout functionality.
 
+## Download APK
+
+The Android application can be downloaded from the GitHub Releases page.
+
+**[Download Tailored Trends v1.0.0](https://github.com/rikhavshah25/flutterapp/releases/tag/v1.0.0)**
+
+Download `app-release.apk` from the release assets and install it on your Android device.
+
+**Note:** Payments are currently configured in Razorpay Test Mode.
+
 ## Screenshots
 
 ### Login
