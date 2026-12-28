@@ -1,347 +1,338 @@
 # Tailored Trends
 
+Tailored Trends is a Flutter-based e-commerce application designed to provide a smooth and convenient online shopping experience. Users can browse products, view product details, manage their cart and wishlist, save delivery addresses, make test payments through Razorpay, and track their orders.
 
-**A fashion e-commerce mobile application built using Flutter, FastAPI and Supabase.**
+The application uses Flutter for the frontend, FastAPI for the backend, and Supabase for authentication and database management.
 
-Tailored Trends is a mobile shopping application designed to make online clothing shopping simple and convenient. Users can explore products, manage their shopping cart, save delivery addresses, add products to their wishlist and place orders through an integrated payment system.
+## Features
 
-The application includes a Flutter frontend, a Python FastAPI backend and Supabase for authentication and database management. Razorpay is integrated in Test Mode to demonstrate the payment process.
+### User Authentication
+- User registration and login using Supabase Authentication.
+- Google Sign-In integration.
+- Secure session management.
+- User profile displaying account details.
 
-## What does it do?
+### Product Browsing
+- Fetch products from the backend.
+- View product images, descriptions, prices, and details.
+- Search and browse products.
+- Product category filtering.
 
-The main idea behind Tailored Trends is to bring the essential features of an online fashion store into one mobile application.
-
-Users can:
-
-- Create an account and log in using email or Google Sign-In.
-- Browse available clothing products.
-- Search for products.
-- Add products to their shopping cart.
+### Shopping Cart
+- Add products to the cart.
 - Increase or decrease product quantities.
-- Select product sizes.
-- Add products to their wishlist.
-- Add, edit and delete delivery addresses.
-- Select a delivery address during checkout.
-- Make test payments using Razorpay.
-- View their orders and track order details.
-- Manage their profile and log out.
+- Remove products from the cart.
+- Calculate cart subtotal and total.
+
+### Wishlist
+- Add products to the wishlist.
+- Remove products from the wishlist.
+- Manage saved products.
+
+### Address Management
+- Add new delivery addresses.
+- Edit and delete saved addresses.
+- Set a default delivery address.
+- Select an address during checkout.
+
+### Payment Integration
+- Razorpay payment gateway integration.
+- Razorpay Test Mode for payment testing.
+- Backend order creation.
+- Payment signature verification.
+- Payment status validation before order creation.
+
+### Order Management
+- View placed orders.
+- Check order details and status.
+- Track order progress.
+
+### User Profile
+- View registered name and email.
+- Access profile information.
+- Secure logout functionality.
 
 ## Screenshots
 
-Screenshots of the application will be added here to show the actual user interface and important features.
+### Login
+![Login Screen](Screenshots/login.png)
 
-Suggested screenshots:
+### Home
+![Home Screen](Screenshots/home.png)
 
-- Login and signup screens
-- Home screen and product listing
-- Product details
-- Shopping cart
-- Address management
-- Razorpay checkout
-- My orders and order tracking
-- User profile
+### Product Details
+![Product Details](Screenshots/product_details.png)
 
-Add your screenshots inside a `screenshots` folder and display them using Markdown image links. For example:
+### Shopping Cart
+![Shopping Cart](Screenshots/cart.png)
 
-```md
-![Home Screen](screenshots/home.png)
-```
+### Address Management
+![Addresses](Screenshots/addresses.png)
 
-## How was it made?
+### Razorpay Payment
+![Razorpay Payment](Screenshots/razorpay_payment.png)
 
-The application was developed using the following technologies.
+### My Orders
+![My Orders](Screenshots/my_orders.png)
 
-**Frontend**
+### Track Order
+![Track Order](Screenshots/track_order.png)
+
+### User Profile
+![Profile](Screenshots/profile.png)
+
+## Technology Stack
+
+### Frontend
 - Flutter
 - Dart
-- Material UI components
+- Material UI Components
 
-**Backend**
+### Backend
 - Python
 - FastAPI
 - Uvicorn
 
-**Database and Authentication**
+### Database and Authentication
 - Supabase
 - PostgreSQL
 - Supabase Authentication
 - Row Level Security (RLS)
+- Supabase Storage
 
-**Payment Integration**
+### Payment Gateway
+- Razorpay
 - Razorpay Flutter SDK
 - Razorpay Test Mode
-- Backend payment verification
 
-**Deployment and Development**
-- Render for backend hosting
-- Git and GitHub for version control
-- Android Studio and Antigravity for development and testing
+### Deployment and Development Tools
+- Render
+- Git
+- GitHub
+- Android Studio
+- Antigravity
 
-## How does the application work?
+## Application Architecture
 
-The Flutter application communicates with the FastAPI backend to retrieve products and perform backend operations.
+The application follows a frontend-backend architecture.
 
-Supabase handles user authentication and stores application data such as products, cart items, addresses, wishlists and orders.
+1. The Flutter application provides the user interface.
+2. Supabase Authentication manages user authentication.
+3. The Flutter application communicates with the FastAPI backend through API requests.
+4. FastAPI handles product data, cart operations, addresses, orders, and payment-related operations.
+5. Supabase PostgreSQL stores application data.
+6. Razorpay handles the payment checkout process.
+7. The backend verifies payment details before confirming an order.
 
-The backend verifies authenticated requests before allowing users to access their data.
-
-For payments, the backend creates a Razorpay order using the cart details. After the payment process, the backend verifies the payment signature and payment details before creating the final order.
-
-## Project structure
+## Project Structure
 
 ```text
 flutterapp/
 │
 ├── android/
-│
 ├── assets/
-│
 ├── backend/
 │   ├── app/
 │   │   ├── main.py
 │   │   └── database.py
-│   └── requirements.txt
+│   ├── requirements.txt
+│   └── .env
 │
 ├── lib/
+│   ├── main.dart
 │   ├── screens/
-│   ├── services/
-│   └── main.dart
+│   └── services/
 │
+├── Screenshots/
+│   ├── addresses.png
+│   ├── cart.png
+│   ├── home.png
+│   ├── login.png
+│   ├── my_orders.png
+│   ├── product_details.png
+│   ├── profile.png
+│   ├── razorpay_payment.png
+│   └── track_order.png
+│
+├── .env
 ├── .gitignore
 ├── pubspec.yaml
-├── pubspec.lock
 └── README.md
 ```
 
-## Getting started
-
-Follow these steps to run the Flutter application on your computer.
+## Getting Started
 
 ### Prerequisites
 
-Before starting, make sure you have installed:
+Make sure the following tools are installed:
 
-- [Flutter SDK](https://docs.flutter.dev/get-started/install)
-- [Dart SDK](https://dart.dev/get-dart)
-- [Android Studio](https://developer.android.com/studio)
-- [Git](https://git-scm.com/)
+- Flutter SDK
+- Dart SDK
+- Python
+- Android Studio
+- Git
 
-You will also need a Supabase project for the database and authentication configuration.
-
-### 1. Clone the repository
+### 1. Clone the Repository
 
 ```bash
 git clone https://github.com/rikhavshah25/flutterapp.git
+```
+
+Navigate to the project directory:
+
+```bash
 cd flutterapp
 ```
 
-### 2. Install Flutter dependencies
+### 2. Install Flutter Dependencies
 
 ```bash
 flutter pub get
 ```
 
-### 3. Configure environment variables
+### 3. Configure Frontend Environment Variables
 
-Create a `.env` file in the root directory of the project.
-
-Add your own Supabase configuration:
+Create a `.env` file in the root directory and add:
 
 ```env
 SUPABASE_URL=your_supabase_project_url
 SUPABASE_PUBLIC_KEY=your_supabase_public_key
 ```
 
-Create another `.env` file inside the `backend` directory:
+Replace the placeholder values with your own Supabase project credentials.
+
+### 4. Configure Backend Environment Variables
+
+Create a `.env` file inside the `backend` directory:
 
 ```env
 SUPABASE_URL=your_supabase_project_url
 SUPABASE_PUBLIC_KEY=your_supabase_public_key
+SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_role_key
+
+RAZORPAY_KEY_ID=your_razorpay_test_key_id
+RAZORPAY_KEY_SECRET=your_razorpay_test_key_secret
 ```
 
-Do not upload environment files, API secrets or private keys to GitHub.
+Never upload environment files or private credentials to GitHub.
 
-### 4. Run the Flutter application
+### 5. Set Up the Backend
 
-Connect an Android device or start an Android emulator.
-
-Run:
-
-```bash
-flutter run
-```
-
-The application will launch on the selected device.
-
-## Backend setup
-
-The backend is already deployed on Render, so you do not need to run it locally to use the deployed application.
-
-**Live backend:** https://flutterapp-pmkd.onrender.com
-
-**API documentation:** https://flutterapp-pmkd.onrender.com/docs
-
-If you want to run the backend locally for development:
-
-### 1. Navigate to the backend directory
+Navigate to the backend directory:
 
 ```bash
 cd backend
 ```
 
-### 2. Create a virtual environment
+Create a virtual environment:
 
 ```bash
 python -m venv venv
 ```
 
-### 3. Activate the virtual environment
-
-Windows:
+Activate it on Windows:
 
 ```bash
 venv\Scripts\activate
 ```
 
-macOS / Linux:
-
-```bash
-source venv/bin/activate
-```
-
-### 4. Install backend dependencies
+Install the required packages:
 
 ```bash
 pip install -r requirements.txt
 ```
 
-### 5. Configure backend environment variables
-
-Create `backend/.env` with the required Supabase configuration and the backend's private credentials.
-
-For payment functionality, configure these variables in your local backend environment:
-
-```env
-RAZORPAY_KEY_ID=your_razorpay_test_key_id
-RAZORPAY_KEY_SECRET=your_razorpay_test_secret
-SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_role_key
-```
-
-Never share or commit the Razorpay secret or Supabase service role key.
-
-### 6. Start the backend
+Start the FastAPI server:
 
 ```bash
 uvicorn app.main:app --reload
 ```
 
-The local backend will be available at:
+The backend API documentation can be accessed at:
 
-```text
-http://127.0.0.1:8000
+https://flutterapp-pmkd.onrender.com/docs
+
+### 6. Run the Flutter Application
+
+Open another terminal in the project root and run:
+
+```bash
+flutter run
 ```
 
-API documentation:
+Make sure the backend URL configured in the application points to the correct backend deployment or local server.
 
-```text
-http://127.0.0.1:8000/docs
-```
+## Backend Deployment
 
-## Payment integration
+The FastAPI backend is deployed on Render.
 
-Tailored Trends uses Razorpay for its payment workflow.
+Backend URL:
 
-The current integration uses Razorpay Test Mode, which allows the checkout process to be tested without processing real payments.
+https://flutterapp-pmkd.onrender.com
+
+API Documentation:
+
+https://flutterapp-pmkd.onrender.com/docs
+
+## Razorpay Integration
+
+Tailored Trends uses Razorpay for payment processing.
 
 The payment workflow includes:
 
-1. The user proceeds to checkout from the shopping cart.
-2. The application sends the checkout request to the FastAPI backend.
-3. The backend calculates the order amount and creates a Razorpay order.
-4. Razorpay Checkout opens in the application.
-5. After payment, the backend verifies the payment signature and payment details.
-6. Once verification succeeds, the order is created and the cart is cleared.
+1. The user selects a delivery address.
+2. The application requests a payment order from the backend.
+3. The backend calculates the cart total and creates a Razorpay order.
+4. Razorpay Checkout opens in the Flutter application.
+5. After payment, the application sends payment details to the backend.
+6. The backend verifies the payment signature and payment status.
+7. After successful verification, the order is created and the cart is cleared.
 
-**Note:** The current implementation is configured for testing. It is not a live payment setup.
+The current integration uses Razorpay Test Mode. No real money is charged.
 
-## API overview
+## Testing and Validation
 
-The backend provides endpoints for the following operations:
+The project was tested using:
 
-- Product listing
-- Shopping cart management
-- Delivery address management
-- Wishlist management
-- Razorpay order creation
-- Payment verification
-- Order history
-- Order tracking
+- Flutter dependency installation.
+- Flutter static analysis.
+- Debug APK build.
+- Python backend compilation.
+- Python dependency checks.
+- Backend API testing.
+- Supabase connectivity testing.
+- Razorpay Test Mode payment flow.
 
-For the complete endpoint list, request formats and response details, visit the [API documentation](https://flutterapp-pmkd.onrender.com/docs).
+## Challenges and Learning
 
-## Building the APK
+During development, I worked on integrating multiple technologies into a single application. Some of the major learning areas included:
 
-To generate an Android APK, run:
+- Connecting Flutter with a FastAPI backend.
+- Managing authentication using Supabase.
+- Working with database tables and Row Level Security.
+- Implementing cart and address management.
+- Integrating a third-party payment gateway.
+- Handling payment verification on the backend.
+- Deploying a backend application using Render.
+- Managing application configuration and environment variables.
 
-```bash
-flutter build apk --release
-```
+## Future Improvements
 
-The generated APK will be available at:
-
-```text
-build/app/outputs/flutter-apk/app-release.apk
-```
-
-## Try the application
-
-**GitHub Repository:**  
-https://github.com/rikhavshah25/flutterapp
-
-**Backend:**  
-https://flutterapp-pmkd.onrender.com
-
-**API Documentation:**  
-https://flutterapp-pmkd.onrender.com/docs
-
-**Android APK:**  
-Add your GitHub Release or APK download link here after uploading the APK.
-
-## Challenges and learning
-
-While developing Tailored Trends, some of the important areas involved:
-
-- Connecting a Flutter frontend with a separately deployed FastAPI backend.
-- Integrating Supabase authentication with authenticated backend requests.
-- Managing cart items and user-specific application data.
-- Implementing address management and checkout functionality.
-- Integrating Razorpay and verifying payments on the backend.
-- Handling API responses and application state.
-- Testing the application and fixing issues across the frontend and backend.
-
-Working on these features helped me understand how different parts of a mobile application communicate and work together.
-
-## AI disclosure
-
-AI tools were used as development assistance during this project. They helped with understanding errors, debugging, reviewing code, and working through implementation issues.
-
-The project was developed and tested as part of my own development work. I reviewed and integrated the code, configured the services, connected the frontend and backend, and tested the implemented features.
-
-## Future improvements
-
-Some features that can be added in future versions include:
-
-- Live payment gateway activation.
-- Push notifications.
+- Push notifications for order updates.
+- Improved product recommendations.
 - Product reviews and ratings.
-- Improved product filtering and sorting.
-- Admin dashboard for managing products and orders.
-- Better order status updates.
+- Enhanced order tracking.
+- Production payment gateway configuration.
+- Additional product categories and features.
+
+## AI Assistance
+
+AI tools were used during development for debugging, understanding errors, improving code, and assisting with implementation. The application logic, integration, testing, and project configuration were carried out as part of the development process.
 
 ## Author
 
-**Tailored Trends**
-
-Developed as a mobile application project using Flutter, FastAPI and Supabase.
+**Rikhav Shah**
 
 GitHub: https://github.com/rikhavshah25/flutterapp
+
+Project: Tailored Trends
