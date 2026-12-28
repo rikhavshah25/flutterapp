@@ -1,10 +1,6 @@
+
 import 'package:material_ui/material_ui.dart';
-
-
-
-
-
-
+import 'package:razorpay_flutter/razorpay_flutter.dart';
 
 import '../services/cart_service.dart';
 import 'address_list_page.dart';
@@ -18,13 +14,26 @@ class CartPage extends StatefulWidget {
 
 class _CartPageState extends State<CartPage> {
   late Future<List<dynamic>> cartFuture;
+  late Razorpay razorpay;
 
   bool isCheckingOut = false;
 
   @override
   void initState() {
     super.initState();
+
     loadCart();
+
+    razorpay = Razorpay();
+    razorpay.on(Razorpay.EVENT_PAYMENT_SUCCESS, handlePaymentSuccess);
+    razorpay.on(Razorpay.EVENT_PAYMENT_ERROR, handlePaymentError);
+    razorpay.on(Razorpay.EVENT_EXTERNAL_WALLET, handleExternalWallet);
+  }
+
+  @override
+  void dispose() {
+    razorpay.clear();
+    super.dispose();
   }
 
   void loadCart() {
@@ -37,6 +46,25 @@ class _CartPageState extends State<CartPage> {
     });
 
     await cartFuture;
+  }
+
+  void showMessage(String message, {Color? color}) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: color,
+      ),
+    );
+  }
+
+  void resetCheckout() {
+    if (!mounted) return;
+
+    setState(() {
+      isCheckingOut = false;
+    });
   }
 
   Future<void> removeItem(
@@ -55,23 +83,14 @@ class _CartPageState extends State<CartPage> {
         loadCart();
       });
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Product removed from cart'),
-        ),
-      );
+      showMessage('Product removed from cart');
     } catch (error) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Could not remove product: $error'),
-        ),
-      );
+      showMessage('Could not remove product: $error');
     }
   }
 
-  // Select delivery address and place order.
+  // SELECT ADDRESS AND START PAYMENT
+
   Future<void> placeOrder() async {
     final selectedAddress =
         await Navigator.push<Map<String, dynamic>>(
@@ -90,22 +109,18 @@ class _CartPageState extends State<CartPage> {
     );
 
     if (addressId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please select a valid address.'),
-        ),
-      );
+      showMessage('Please select a valid address.');
       return;
     }
 
-    final shouldPlaceOrder = await showDialog<bool>(
+    final shouldContinue = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
           title: const Text('Confirm Order'),
           content: const Text(
-            'Are you sure you want to place this order '
-            'with the selected delivery address?',
+            'Continue to Razorpay secure payment '
+            'with your selected delivery address?',
           ),
           actions: [
             TextButton(
@@ -122,62 +137,145 @@ class _CartPageState extends State<CartPage> {
                 backgroundColor: Colors.black,
                 foregroundColor: Colors.white,
               ),
-              child: const Text('Place Order'),
+              child: const Text('Continue'),
             ),
           ],
         );
       },
     );
 
-    if (!mounted || shouldPlaceOrder != true) return;
+    if (!mounted || shouldContinue != true) return;
 
     setState(() {
       isCheckingOut = true;
     });
 
     try {
-      final response = await CartService().checkout(
+      // Create an order on the backend first.
+      final paymentData = await CartService().createPaymentOrder(
         addressId: addressId,
       );
 
       if (!mounted) return;
 
-      setState(() {
-        loadCart();
-      });
+      final keyId = paymentData['key_id']?.toString();
+      final razorpayOrderId =
+          paymentData['razorpay_order_id']?.toString();
 
-      
-final dynamic orderData = response['order'];
+      final amount = paymentData['amount'];
+      final currency =
+          paymentData['currency']?.toString() ?? 'INR';
 
-final dynamic orderId = response['order_id'] ??
-    (orderData is Map ? orderData['id'] : null);
+      if (keyId == null ||
+          keyId.isEmpty ||
+          razorpayOrderId == null ||
+          razorpayOrderId.isEmpty ||
+          amount == null) {
+        throw Exception('Invalid payment details received.');
+      }
 
+      // Customer details are optional prefill information.
+      final customer = paymentData['customer'];
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            orderId != null
-                ? 'Order #$orderId placed successfully!'
-                : 'Your order was placed successfully!',
-          ),
-          backgroundColor: Colors.green,
-        ),
-      );
+      final customerData = customer is Map
+          ? customer
+          : <String, dynamic>{};
+
+      final options = {
+        'key': keyId,
+        'amount': amount,
+        'currency': currency,
+        'name': 'Tailored Trends',
+        'order_id': razorpayOrderId,
+        'description': 'Payment for your order',
+        'prefill': {
+          'name': customerData['name']?.toString() ?? '',
+          'email': customerData['email']?.toString() ?? '',
+          'contact': customerData['contact']?.toString() ?? '',
+        },
+        'theme': {
+          'color': '#000000',
+        },
+      };
+
+      // Open Razorpay checkout.
+      razorpay.open(options);
     } catch (error) {
+      resetCheckout();
+      showMessage('Could not start payment: $error');
+    }
+  }
+
+  // PAYMENT SUCCESS CALLBACK
+
+  Future<void> handlePaymentSuccess(
+    PaymentSuccessResponse response,
+  ) async {
+    final paymentId = response.paymentId;
+    final orderId = response.orderId;
+    final signature = response.signature;
+
+    if (paymentId == null ||
+        orderId == null ||
+        signature == null) {
+      resetCheckout();
+      showMessage('Payment details are incomplete. Please contact support.');
+      return;
+    }
+
+    try {
+      // Verify payment on the backend.
+      final result = await CartService().verifyPayment(
+        razorpayPaymentId: paymentId,
+        razorpayOrderId: orderId,
+        razorpaySignature: signature,
+      );
+
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Could not place order: $error'),
-        ),
+      final createdOrderId = result['order_id'] ??
+          result['created_order_id'] ??
+          result['order']?['id'];
+
+      await refreshCart();
+
+      if (!mounted) return;
+
+      resetCheckout();
+
+      showMessage(
+        createdOrderId != null
+            ? 'Payment successful! Order #$createdOrderId placed.'
+            : 'Payment successful! Your order is confirmed.',
+        color: Colors.green,
       );
-    } finally {
-      if (mounted) {
-        setState(() {
-          isCheckingOut = false;
-        });
-      }
+    } catch (error) {
+      resetCheckout();
+
+      showMessage(
+        'Payment verification failed. Please contact support with your payment ID: $paymentId',
+      );
     }
+  }
+
+  // PAYMENT FAILURE CALLBACK
+
+  void handlePaymentError(PaymentFailureResponse response) {
+    resetCheckout();
+
+    final message = response.message ?? 'Payment was not completed.';
+
+    showMessage(
+      'Payment failed: $message',
+    );
+  }
+
+  // EXTERNAL WALLET CALLBACK
+
+  void handleExternalWallet(ExternalWalletResponse response) {
+    showMessage(
+      'External wallet selected: ${response.walletName ?? 'Wallet'}',
+    );
   }
 
   String? getFallbackImage(String name) {
@@ -252,8 +350,7 @@ final dynamic orderId = response['order_id'] ??
       body: FutureBuilder<List<dynamic>>(
         future: cartFuture,
         builder: (context, snapshot) {
-          if (snapshot.connectionState ==
-              ConnectionState.waiting) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(
               child: CircularProgressIndicator(
                 color: Colors.black,
@@ -425,9 +522,11 @@ final dynamic orderId = response['order_id'] ??
                               ),
                             ),
                             IconButton(
-                              onPressed: () {
-                                removeItem(productId, selectedSize);
-                              },
+                              onPressed: isCheckingOut
+                                  ? null
+                                  : () {
+                                      removeItem(productId, selectedSize);
+                                    },
                               icon: const Icon(
                                 Icons.delete_outline,
                                 color: Colors.red,
@@ -455,8 +554,7 @@ final dynamic orderId = response['order_id'] ??
                 child: Column(
                   children: [
                     Row(
-                      mainAxisAlignment:
-                          MainAxisAlignment.spaceBetween,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         const Text(
                           'Total Amount',
@@ -495,11 +593,19 @@ final dynamic orderId = response['order_id'] ??
                                 ),
                               )
                             : const Text(
-                                'PLACE ORDER',
+                                'PROCEED TO PAYMENT',
                                 style: TextStyle(
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Secure payments powered by Razorpay',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.grey,
                       ),
                     ),
                   ],

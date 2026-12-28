@@ -98,13 +98,13 @@ class CartService {
     decodeResponse(response);
   }
 
-  // CHECKOUT
+  // CREATE RAZORPAY PAYMENT ORDER
 
-  Future<Map<String, dynamic>> checkout({
+  Future<Map<String, dynamic>> createPaymentOrder({
     required int addressId,
   }) async {
     final response = await http.post(
-      Uri.parse('$baseUrl/checkout'),
+      Uri.parse('$baseUrl/payments/create-order'),
       headers: headers,
       body: jsonEncode({
         'address_id': addressId,
@@ -113,6 +113,38 @@ class CartService {
 
     return Map<String, dynamic>.from(
       decodeResponse(response),
+    );
+  }
+
+  // VERIFY RAZORPAY PAYMENT
+
+  Future<Map<String, dynamic>> verifyPayment({
+    required String razorpayPaymentId,
+    required String razorpayOrderId,
+    required String razorpaySignature,
+  }) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/payments/verify'),
+      headers: headers,
+      body: jsonEncode({
+        'razorpay_payment_id': razorpayPaymentId,
+        'razorpay_order_id': razorpayOrderId,
+        'razorpay_signature': razorpaySignature,
+      }),
+    );
+
+    return Map<String, dynamic>.from(
+      decodeResponse(response),
+    );
+  }
+
+  // OLD CHECKOUT - PAYMENT IS NOW REQUIRED
+
+  Future<Map<String, dynamic>> checkout({
+    required int addressId,
+  }) async {
+    throw Exception(
+      'Please use Razorpay payment checkout instead.',
     );
   }
 
@@ -129,3 +161,4 @@ class CartService {
     );
   }
 }
+
