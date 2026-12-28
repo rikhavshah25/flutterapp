@@ -1,4 +1,3 @@
-
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -26,7 +25,6 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
   int quantity = 1;
   int selectedColorIndex = 0;
   String selectedSize = 'M';
-
   int selectedRating = 5;
 
   bool isLoading = false;
@@ -63,7 +61,11 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
   }
 
   String get productImage {
-    return widget.product['image_url']?.toString() ?? '';
+    final image = widget.product['image_url'] ??
+        widget.product['image'] ??
+        widget.product['imageUrl'];
+
+    return image?.toString().trim() ?? '';
   }
 
   String get productDescription {
@@ -81,8 +83,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
     double total = 0;
 
     for (final review in reviews) {
-      total +=
-          double.tryParse('${review['rating']}') ?? 0;
+      total += double.tryParse('${review['rating']}') ?? 0;
     }
 
     return total / reviews.length;
@@ -91,6 +92,10 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
   @override
   void initState() {
     super.initState();
+
+    debugPrint('PRODUCT DATA: ${widget.product}');
+    debugPrint('PRODUCT IMAGE: $productImage');
+
     loadReviews();
   }
 
@@ -100,7 +105,6 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
     super.dispose();
   }
 
-  // Load customer reviews from Supabase
   Future<void> loadReviews() async {
     try {
       final response = await supabase
@@ -125,7 +129,6 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
     }
   }
 
-  // Add or update the logged-in user's review
   Future<void> submitReview() async {
     final user = supabase.auth.currentUser;
     final reviewText = reviewController.text.trim();
@@ -201,7 +204,6 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
     }
   }
 
-  // Add product to cart
   Future<void> addProductToCart({
     required bool buyNow,
   }) async {
@@ -257,6 +259,55 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
         });
       }
     }
+  }
+
+  Widget buildProductImage() {
+    if (productImage.isEmpty) {
+      return Container(
+        width: double.infinity,
+        height: 370,
+        color: const Color(0xFFF5F5F5),
+        child: const Icon(
+          Icons.image_not_supported_outlined,
+          size: 65,
+          color: Colors.grey,
+        ),
+      );
+    }
+
+    return Container(
+      width: double.infinity,
+      height: 370,
+      color: const Color(0xFFF5F5F5),
+      child: Image.network(
+        productImage,
+        width: double.infinity,
+        height: 370,
+        fit: BoxFit.contain,
+        loadingBuilder: (context, child, loadingProgress) {
+          if (loadingProgress == null) {
+            return child;
+          }
+
+          return const Center(
+            child: CircularProgressIndicator(
+              color: Colors.black,
+            ),
+          );
+        },
+        errorBuilder: (context, error, stackTrace) {
+          debugPrint('PRODUCT IMAGE ERROR: $error');
+
+          return const Center(
+            child: Icon(
+              Icons.image_not_supported_outlined,
+              size: 65,
+              color: Colors.grey,
+            ),
+          );
+        },
+      ),
+    );
   }
 
   Widget buildRatingStars({
@@ -470,29 +521,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Product image
-            Container(
-              width: double.infinity,
-              height: 370,
-              color: const Color(0xFFF5F5F5),
-              child: productImage.isNotEmpty
-                  ? Image.network(
-                      productImage,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) {
-                        return const Icon(
-                          Icons.image_not_supported_outlined,
-                          size: 65,
-                          color: Colors.grey,
-                        );
-                      },
-                    )
-                  : const Icon(
-                      Icons.shopping_bag_outlined,
-                      size: 65,
-                      color: Colors.grey,
-                    ),
-            ),
+            buildProductImage(),
 
             Padding(
               padding: const EdgeInsets.all(20),
@@ -545,7 +574,6 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
 
                   const SizedBox(height: 25),
 
-                  // Size selection
                   const Text(
                     'Select Size',
                     style: TextStyle(
@@ -722,7 +750,6 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
 
                   const SizedBox(height: 25),
 
-                  // Quantity selector
                   const Text(
                     'Quantity',
                     style: TextStyle(
@@ -769,7 +796,6 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
 
                   const SizedBox(height: 25),
 
-                  // Customer reviews
                   buildReviewsSection(),
 
                   const SizedBox(height: 25),
